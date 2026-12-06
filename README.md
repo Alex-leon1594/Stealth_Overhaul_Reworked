@@ -1,4 +1,4 @@
-# Stealth_Overhaul_Reworked_v5.19
+# Stealth_Overhaul_Reworked_v5.20
 
 Complete stealth overhaul for **STALKER Anomaly** (GAMMA-compatible).
 Based on the classic addon **«Stealth 2.0.1»** (by xcvb), extended with a full package of new stealth mechanics: noise, detection feedback, silent takedowns and a redesigned detection formula.
