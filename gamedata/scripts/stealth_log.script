@@ -126,7 +126,7 @@ function stealth_log.dump_session_info()
 	local game_ver = GAME_VERSION or "Anomaly"
 
 	stealth_log.log("==================================================================", "SYSTEM")
-	stealth_log.log(string.format("Stealth Overhaul Reworked v5.16 session initialized | Engine: %s | Level: %s | Renderer: %s | Weather: %s", game_ver, level_name, renderer, weather_name), "SYSTEM")
+	stealth_log.log(string.format("Stealth Overhaul Reworked v5.20 session initialized | Engine: %s | Level: %s | Renderer: %s | Weather: %s", game_ver, level_name, renderer, weather_name), "SYSTEM")
 	
 	-- Detected compatibility modules
 	local at_present = at_mcm ~= nil

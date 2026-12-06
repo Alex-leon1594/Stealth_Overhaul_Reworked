@@ -56,7 +56,8 @@ Based on the classic addon **«Stealth 2.0.1»** (by xcvb), extended with a full
 
 ## Requirements
 
-- STALKER Anomaly 1.5.1+ (works with GAMMA)
+- STALKER Anomaly 1.5.2 or 1.5.3 (works with GAMMA)
+- **[Modded Exes](https://github.com/themrdemonized/xray-monolith)** (required: the `mod_*.ltx` DLTX patches and the `game_object_on_net_spawn/destroy` callbacks need them)
 - **[MCM](https://www.moddb.com/mods/stalker-anomaly/addons/mod-configuration-menu)** (optional but recommended — without it the defaults in `stealth_mcm.script` are used)
 
 ## Installation
@@ -122,6 +123,7 @@ gamedata/scripts/
 ├── trans_outfit.script           Empty stub for `timer_trans` (bind_stalker compatibility)
 ├── xr_danger.script              Danger system, actor-related dangers
 ├── xr_combat_ignore.script       Safe-zone fix, peaceful NPC protection, early distance optimization
+├── stealth_util.script           Shared helpers (safe alive check, hostility/ally checks)
 └── stealth_mcm.script            MCM options
 
 gamedata/configs/
@@ -142,22 +144,25 @@ gamedata/textures/ui/lightgem/eye2.dds          NPC vision bar texture
 gamedata/textures/ui/lightgem/circle.dds        Noise/vision circle texture
 gamedata/textures/ui/lightgem/bar_noise.dds     Noise bar track (empty state, blue->green gradient)
 gamedata/textures/ui/lightgem/bar_noise_fill.dds White fill for the noise bar (tinted green/yellow/red)
+
+tests/smoke.lua    Logic tests with a mocked engine (not loaded by the game):
+                   lua tests/smoke.lua gamedata/scripts
 ```
 
 ## Compatibility
 
-Fully compatible with the GAMMA Alife pack — no shared files, no callback conflicts:
+Compatible with the GAMMA Alife pack (updated for **AlifeTactics 1.3.0** and **xlibs 1.10.1**). Note that this mod overrides four vanilla scripts (`xr_danger`, `xr_combat_ignore`, `visual_memory_manager`, `trans_outfit`); other mods shipping those files conflict in MO2 (see below).
 
-- **xlibs 1.8.5** — no interaction (library only; safe wrapper around `xcombat.disclose_enemy`).
-- **AlifePlus 1.8.7** — no interaction (NPC lifecycle management; this mod's ID-based registry and periodic 15 s memory purge tolerate its spawn/despawn churn).
-- **AlifeBalance 1.1.3** — no interaction (smart/squad balance only).
-- **AlifeGuard 1.3.1** — no interaction (NPC guarding/sanitizer).
-- **AlifeTactics 1.2.0** — designed-in coexistence:
-  - AT patches the winning `xr_danger` at runtime (function-level, on_game_start). This mod's `xr_danger.script`/`mod_xr_danger_stealth.ltx` expose everything AT probes (`actid`, `DangerIgnoreActor`, the seven patched entry points), so AT's danger scheme runs on this mod's config values.
+- **xlibs 1.10.1** — the squad disclosure gate wraps `xcombat.show_enemy` (xlibs 1.10+) and, on older xlibs, `xcombat.disclose_enemy`. Takedowns also use `xcreature.is_companion` / `xcreature.is_unscriptable` when xlibs is present.
+- **AlifeTactics 1.3.0** — AT replaces `xr_danger`'s functions at runtime, so with AT the danger scheme is AT's; this mod's footstep/monster/item-drop investigations stamp AT's graded dangers (`faint` = standing look, `solid` = walk over and investigate) instead of forcing `state_mgr` states, and `mod_xr_danger_stealth.ltx` uses the same danger-row mapping as AT's `mod_xr_danger_at.ltx`. `is_enemy()` runs `on_enemy_eval` before the actor's night/rain range limit, so AT's sound-memory window keeps working. AT 1.3.0 no longer ships `at_disclosure`; the gate below is kept for xlibs callers.
+- **AlifePlus 1.8.9** — no interaction (NPC lifecycle management; this mod's ID-based registry and periodic 15 s memory purge tolerate its spawn/despawn churn).
+- **AlifeBalance 1.1.5** — no interaction (smart/squad balance only).
+- **AlifeGuard 1.4.0** — no interaction (NPC guarding/sanitizer).
+- **AlifeTactics, details:**
   - **Hidden corpses** never trigger danger, even under AT: the suppression lives in a global `npc_on_eval_danger` subscriber (`stealth_takedown.script`) that fires under vanilla, this mod's, or AT's danger evaluator.
-  - **Footstep noise**: when AT's movement-noise is enabled (MCM `noise_handoff`, default ON), this mod cleanly delegates 100% of stalker footstep alerting to AT (`at_noise.script`), avoiding duplicate `set_script_danger` stamping and state conflicts; this mod keeps its HUD noise bar, item-drop noise and monster alarms.
-  - **Hit-disclosure gate** (`stealth_noise.script`): AT's `at_disclosure` force-injects the shooter into the whole squad's memory on the first faction-enemy hit — even when nobody saw or heard the attack. This mod wraps `xcombat.disclose_enemy` (AT's only disclosure entry point, resolved live at call time) so that actor-initiated disclosures only go through when the squad member can actually see the actor or is already fighting him. NPC-vs-NPC disclosures and all non-actor callers pass through untouched; the return value is only used for counting in AT, so a suppressed disclosure breaks nothing. Toggle with the MCM `at_disclosure_gate` option (default ON).
-  - AT's own `at_noise` handles reload/item-use sounds; this mod handles item drops — complementary.
+  - **Footstep noise**: when AT's movement-noise is enabled (MCM `noise_handoff`, default ON), stalker footstep alerting is delegated to AT (`at_sound.script`), avoiding duplicate stamping; this mod keeps its HUD noise bar, item-drop noise and monster alarms.
+  - **Squad disclosure gate** (`stealth_noise.script`, MCM `at_disclosure_gate`, default ON): actor disclosures through xlibs only go through when the NPC can actually see the actor or is already fighting him. NPC-vs-NPC disclosures pass through untouched.
+  - AT's knife-miss alert and this mod's takedown coexist: a takedown kills the target, so AT finds no living target to alert.
 - **Anti-Lag for GAMMA v0.37+** — fully integrated & enhanced:
   - Both mods include `xr_combat_ignore.script`. This mod integrates Anti-Lag's early distance exit optimization directly into its own logic, eliminating expensive callbacks and memory calls on distant targets while retaining full peaceful NPC protection (`is_peaceful_npc`), safe zones (`ignored_zone_list`), and safety nil checks.
   - In Mod Organizer 2, place **Stealth Overhaul Reworked** below (higher priority than) **Anti-Lag for GAMMA** so this enhanced script takes effect.
@@ -171,6 +176,21 @@ Fully compatible with the GAMMA Alife pack — no shared files, no callback conf
 - Outfit noise stats are read from the `noise_k` line in the outfit section (add it to any outfit to make it quieter/louder).
 
 ## Changelog
+
+### 2026-12-06 — v5.20: Bug-fix pass & AlifeTactics 1.3.0 / xlibs 1.10.1 compatibility
+- **Takedowns (`stealth_takedown.script`):** no longer re-send `npc_on_death_callback` (the engine already fires it for `kill()`; the duplicate doubled loot/stats/task progress and passed the weapon as the killer). Companions, story/unscriptable, invulnerable and service NPCs can no longer be taken down. Fixed the victim squad id read (`squad.id` is a field; `squad:id()` raised, so "nervous squads" never triggered).
+- **Hidden corpses survive save/load for real:** `load_state` runs before level objects exist, so every entry used to be dropped. Entries are now kept and re-hidden on `actor_on_first_update` and whenever a corpse comes online.
+- **Nervous squads (`visual_memory_manager.script`):** saved as remaining time instead of `time_global()` timestamps (which restart with every game launch); squad lookup fixed (see above).
+- **Vision hook hardening:** nil `who` guard, point-blank divisions guarded, memory term clamped (no `inf`), `vision_memory` keeps sightings of other objects, expires after 60 s and is purged; unseen-hit mark only boosts detection of the actor; `actor_marked` no longer leaks as a global; footstep material nil-guard; debug mode ignores non-creature targets and shows the "Spotted" tip once per sighting.
+- **NPC muzzle flashes** enabled on Anomaly 1.5.3 (were limited to 1.5.2).
+- **NPC NVG (`stealth_nvg.script`):** the rank roll is made once per NPC and saved (offline trips no longer re-roll); the delayed roll re-resolves the server object by id instead of holding a possibly released one; stale entries pruned every 60 s.
+- **`is_peaceful_npc` (`xr_combat_ignore.script`):** campfire jobs (`job_type_id == 1`) are no longer treated as traders; the always-present `st.trade`/`no_combat_job` checks and the condlist evaluations (which can run logic effects) were removed; uses trader/mechanic job types and service section names, cached for 5 s.
+- **`is_enemy`:** the actor night/rain 100 m limit now runs after `on_enemy_eval` and never for NPCs the actor attacked (they can fight back); NPC-vs-NPC early exits unchanged. Fixed `surge_started` missing call, nil storage guards, `ignored_zone` duplicated on every load.
+- **`xr_danger`:** danger-type table no longer maps three types to the hit/sound/visual rows (enum collision); `mod_xr_danger_stealth.ltx` remapped to keep the v5.19 in-game values; corpse action no longer switches to the last squad member, stage-6 cover move and nil storage fixed.
+- **Noise (`stealth_noise.script`):** high-alert stamps re-armed at most every 2 s per NPC; AT graded stamps (see Compatibility); disclosure gate updated for xlibs 1.10 (`show_enemy`).
+- Spanish string table saved in the Windows-1252 encoding it declares (accents were garbled); MCM text for the disclosure gate updated (EN/ES/RU); ModDB hotkey corrected to F8.
+- **Checked against the vanilla 1.5.3 gamedata:** companions are exempt from `is_enemy`'s early range limits again (as in vanilla); takedowns also trigger on the knife's HUD fire states (`actor_on_hud_animation_mark`), not only `actor_on_weapon_fired`; the debug breakdown prints `time_delta/time_quant`.
+- **Performance & code:** the vision hook computes ids/types once per call and creates no closures; the duplicated `alive`/hostility helpers live in the new `stealth_util.script`; logic tests in `tests/smoke.lua`.
 
 ### 2026-09-02 — v5.19: Anti-Lag Compatibility & Combat Evaluation Optimization
 - **Early-Exit Combat Distance Optimization (`xr_combat_ignore.script`):** Reordered `is_enemy()` evaluation to check native distance constraints (stalker vs military in Cordon, night/rain 100 m limit vs actor, vertical > 30 m and 70 m limit vs monsters, and distant stalker vs stalker thresholds) at the very top of the function. Discarding out-of-range targets immediately skips expensive callbacks (`on_enemy_eval`), bribe checks (`xr_bribe`), memory queries, and safe-zone polygon evaluations across frames, saving CPU cycles in heavily populated scenes.

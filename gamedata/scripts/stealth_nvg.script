@@ -6,6 +6,9 @@ local particles_t = {}
 local allow_upd = false
 local nvg_dbg = false
 local last_update = 0
+local last_prune = 0
+-- stealth_nvg_ps: npc id -> true (owns NVG) / false (rolled, no NVG). The roll is
+-- made once per NPC and saved, so ownership is stable across online/offline trips.
 
 local nvg_rank_chance = {
 	["novice"] = 0,
@@ -28,9 +31,9 @@ local nvg_particle_paths = {
 local scuffed_sr_light_patch
 
 function has_nvg(npc)
-	if not (npc and stealth_nvg_ps[npc:id()]) then return false end
-	local ok, res = pcall(function() return npc:alive() end)
-	return ok and res
+	if not (npc and stealth_nvg_ps[npc:id()] == true) then return false end
+	local ok, res = pcall(npc.alive, npc)
+	return ok and res or false
 end
 
 function actor_on_update()
@@ -50,10 +53,11 @@ function actor_on_update()
 	local should_play_particles = nvg_mcm_val > 0 and is_night
 	local ids_to_remove
 
-	for npc_id, _ in pairs(stealth_nvg_ps) do
+	for npc_id, owns in pairs(stealth_nvg_ps) do
+	if owns == true then  -- Only NVG owners need work; failed rolls are just remembered
 		local npc = level.object_by_id(npc_id)
 
-		if npc and IsStalker(npc) then -- IsStalker also checks alive()
+		if npc and IsStalker(npc) and npc:alive() then
 			-- Determine which particle colour is needed based on the relation to the actor
 			local rel = npc:relation(db.actor)
 			local required_path = nvg_particle_paths[rel] or nvg_particle_paths[game_object.enemy] -- Default to red for unknown relations
@@ -78,15 +82,35 @@ function actor_on_update()
 				stop_if_playing(particle)
 			end
 		else
-			-- NPC is dead, off-line, or not a stalker -> clean up its particle
+			-- Not a playing owner here (failed roll, offline, dead or not a stalker) -> no particle
 			local particle_info = particles_t[npc_id]
 			if particle_info and particle_info.obj then
 				stop_if_playing(particle_info.obj)
 				particles_t[npc_id] = nil
 			end
 
-			if not ids_to_remove then ids_to_remove = {} end
-			table.insert(ids_to_remove, npc_id)
+			-- Forget the entry only when the NPC is really dead. An OFFLINE NPC keeps
+			-- its roll, otherwise every trip online re-rolled the dice.
+			if npc and IsStalker(npc) and not npc:alive() then
+				if not ids_to_remove then ids_to_remove = {} end
+				table.insert(ids_to_remove, npc_id)
+			end
+		end
+	end
+	end
+
+	-- Every 60 s drop entries whose server object no longer exists (released/despawned)
+	if tg - last_prune > 60000 then
+		last_prune = tg
+		local sim = alife()
+		if sim then
+			for id in pairs(stealth_nvg_ps) do
+				local se = sim:object(id)
+				if not (se and IsStalker(nil, se:clsid())) then
+					if not ids_to_remove then ids_to_remove = {} end
+					table.insert(ids_to_remove, id)
+				end
+			end
 		end
 	end
 
@@ -160,23 +184,29 @@ if sr_light and sr_light.check_light then
 end
 
 function npc_on_net_spawn(npc, se_obj)
-	if not (string.find(se_obj:section_name(), "sim_default")) then return end
+	if not (se_obj and string.find(se_obj:section_name(), "sim_default", 1, true)) then return end
+	local id = se_obj.id
+	if stealth_nvg_ps[id] ~= nil then return end  -- Already rolled (owner or not): keep the result
 
-	CreateTimeEvent("nvg_spawn_delay_e_" .. se_obj.id, "nvg_spawn_delay_a_" .. se_obj.id, 1, function()
-		
-		local profile_id = se_obj and se_obj.character_profile and se_obj:character_profile()
+	CreateTimeEvent("nvg_spawn_delay_e_" .. id, "nvg_spawn_delay_a_" .. id, 1, function()
+		-- Re-resolve the server object by id: the one captured at spawn time may
+		-- have been released during the 1 s delay (dangling userdata).
+		local se = alife_object(id)
+		if not (se and IsStalker(nil, se:clsid())) then return true end
+		if stealth_nvg_ps[id] ~= nil then return true end
+
+		local profile_id = se.character_profile and se:character_profile()
 		if not profile_id or profile_id == "" then return true end
 
 		local rank_val = 0
-		local ok, rank_name = pcall(ranks.get_se_obj_rank_name, se_obj)
+		local ok, rank_name = pcall(ranks.get_se_obj_rank_name, se)
 		if ok and rank_name then
 			rank_val = nvg_rank_chance[rank_name] or 0
 		end
-		if (not (stealth_nvg_ps[se_obj.id])) and (rank_val > 0 and math.random() <= rank_val) then
-			stealth_nvg_ps[se_obj.id] = true
-			if stealth_log and stealth_log.debug then
-				stealth_log.debug("NVG", "NPC %d (rank: %s) equipped with NVG", se_obj.id, tostring(rank_name))
-			end
+		local owns = rank_val > 0 and math.random() <= rank_val
+		stealth_nvg_ps[id] = owns  -- Remember the roll either way
+		if owns and stealth_log and stealth_log.debug then
+			stealth_log.debug("NVG", "NPC %d (rank: %s) equipped with NVG", id, tostring(rank_name))
 		end
 		return true
 	end)
@@ -192,7 +222,7 @@ function actor_on_first_update()
 
 	for id, v in pairs(stealth_nvg_ps) do
 		if type(v) ~= "boolean" then
-			stealth_nvg_ps[id] = true
+			stealth_nvg_ps[id] = (v ~= nil)  -- Legacy non-boolean entries meant "owner"
 		end
 	end
 

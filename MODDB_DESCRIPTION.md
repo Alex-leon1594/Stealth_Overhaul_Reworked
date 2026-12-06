@@ -35,7 +35,7 @@ If you know the original **Stealth 2.0.1**, this is everything it did — rework
 **HUD**
 - Dual icon: classic light gem *or* NPC-vision progress bar (white/yellow/red), fully movable in MCM.
 - Detection eye: white → amber → red, with a **smooth exponential calm-down curve** — detection fades fast when you break line of sight.
-- New noise bar under the icon shows your current noise radius in real time (hideable independently via MCM `noise_bar`, or toggled in-game with the `noise_bar_key` hotkey, default F7).
+- New noise bar under the icon shows your current noise radius in real time (hideable independently via MCM `noise_bar`, or toggled in-game with the `noise_bar_key` hotkey, default F8).
 
 **Stealth actions**
 - Silent knife takedowns from behind (crouch + knife + undetected), fully integrated with quest/loot/stat callbacks (Stealth Kill Detection Fix compatible).
@@ -92,7 +92,7 @@ Si conoces el **Stealth 2.0.1** original, esto es todo lo que hacía — visión
 **HUD**
 - Icono dual: gema de luz clásica *o* barra de visión NPC (blanco/amarillo/rojo), totalmente movible en MCM.
 - Ojo de detección: blanco → ámbar → rojo, con **curva de calmado exponencial suave** — la detección se desvanece rápido al perder la línea de visión.
-- Nueva barra de ruido bajo el icono que muestra tu radio de ruido en tiempo real (ocultable de forma independiente con el MCM `noise_bar`, o con la tecla `noise_bar_key`, F7 por defecto).
+- Nueva barra de ruido bajo el icono que muestra tu radio de ruido en tiempo real (ocultable de forma independiente con el MCM `noise_bar`, o con la tecla `noise_bar_key`, F8 por defecto).
 
 **Acciones sigilosas**
 - Asesinatos silenciosos con cuchillo por la espalda (agachado + cuchillo + sin ser detectado), integrados con los callbacks de misiones/saqueo/estadísticas (compatible con Stealth Kill Detection Fix).
@@ -150,7 +150,7 @@ Si conoces el **Stealth 2.0.1** original, esto es todo lo que hacía — visión
 **HUD**
 - Двойной индикатор: классический гем света *или* шкала зрения NPC (белый/жёлтый/красный), позиция настраивается в MCM.
 - Глаз обнаружения: белый → жёлтый → красный, с **плавной экспоненциальной кривой затухания** — обнаружение быстро спадает после потери визуального контакта.
-- Новая шкала шума под индикатором показывает ваш текущий радиус шума в реальном времени (её можно скрыть отдельно через MCM `noise_bar` или горячей клавишей `noise_bar_key`, по умолчанию F7).
+- Новая шкала шума под индикатором показывает ваш текущий радиус шума в реальном времени (её можно скрыть отдельно через MCM `noise_bar` или горячей клавишей `noise_bar_key`, по умолчанию F8).
 
 **Стелс-действия**
 - Бесшумные убийства ножом со спины (присед + нож + без обнаружения), полностью интегрированы с квестами/лутом/статистикой (совместимо со Stealth Kill Detection Fix).

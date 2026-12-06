@@ -33,8 +33,15 @@ local function npc_on_hit_callback(npc,amount,local_direction,who,bone_index)
 	end
 end
 
+local peaceful_val = {}   -- npc id -> cached static part of is_peaceful_npc()
+local peaceful_exp = {}   -- npc id -> cache expiry (ms)
+
 local function npc_on_death_callback(npc,who)
-	safe_zone_npcs[npc:id()] = nil
+	if not npc then return end
+	local id = npc:id()
+	safe_zone_npcs[id] = nil
+	peaceful_val[id] = nil
+	peaceful_exp[id] = nil
 end
 
 local function squad_on_npc_death(squad,npc)
@@ -44,6 +51,7 @@ local function squad_on_npc_death(squad,npc)
 end
 
 local function on_game_load()
+	ignored_zone = {}  -- Rebuild from scratch: never append the list twice in one session
 	if (not alife_storage_manager.get_state().enable_warfare_mode) then
 		for i=1,#ignored_zone_list do
 			ignored_zone[#ignored_zone+1] = ignored_zone_list[i]  -- Populate the no-assault zones (was disabled during testing)
@@ -90,34 +98,37 @@ function is_enemy(obj,enemy,no_memory)
 	-- Native Distance & Environmental Constraints (Early Exit for Performance)
 	local pos1 = obj:position()
 	local pos2 = enemy:position()
+	local dist_sqr = pos1:distance_to_sqr(pos2)
 	local is_actor = (ene_id == AC_ID)
 	local is_monster = character_community(enemy) == "zombied" or IsMonster(enemy)
 
 	local comm = character_community(obj)
 	local ene_comm = character_community(enemy)
-	if ((comm == "army" and ene_comm == "stalker") or (comm == "stalker" and ene_comm == "army")) then 
+	if ((comm == "army" and ene_comm == "stalker") or (comm == "stalker" and ene_comm == "army")) then
 		-- In Cordon prevent stalker v military combat with distances greater than 60m
-		if (level.name() == "l01_escape" and pos1:distance_to_sqr(pos2) >= 3600) then
+		if (level.name() == "l01_escape" and dist_sqr >= 3600) then
 			return false
 		end
 	end
 
-	if (is_actor) then
-		if (level.get_time_hours() < 4 or level.get_time_hours() > 19 or level.rain_factor() >= 0.4) and (pos1:distance_to_sqr(pos2) > 10000) then 
-			-- limit combat range to 100m during night hours or heavy rain for stalker v actor
-			return false
-		end
+	-- NPC-vs-NPC/monster pairs are the bulk of the evaluations: their range limits
+	-- stay ahead of every callback. The actor's night/rain limit is applied further
+	-- down, after on_enemy_eval and never for NPCs the actor has attacked.
+	-- Companions are exempt, as in vanilla 1.5.3 (the limits sit in its non-companion branch).
+	local companion_pair = obj:has_info("npcx_is_companion") or enemy:has_info("npcx_is_companion")
+	if (is_actor) or (companion_pair) then
+		-- actor: see the range limit after on_enemy_eval; companions: no range limit
 	elseif (is_monster) then
 		if (math.abs(pos1.y - pos2.y) > 30) then
 			-- prevent stalker from attack mutants under ground or above ground
-			return false 
+			return false
 		end
-		if (pos1:distance_to_sqr(pos2) > 4900) then
+		if (dist_sqr > 4900) then
 			-- ignore monsters 70m or greater
 			return false
 		end
 	else
-		local dist = pos1:distance_to_sqr(pos2)
+		local dist = dist_sqr
 		if (dist > 10000) then -- 100m max combat range for stalker v stalker
 			return false
 		end
@@ -148,8 +159,18 @@ function is_enemy(obj,enemy,no_memory)
 	SendScriptCallback("on_enemy_eval",obj,enemy,flags)
 	
 	if flags.override then return flags.result end
-	
+
 	local st = db.storage[id]
+
+	if (is_actor) and (dist_sqr > 10000) then
+		-- limit combat range to 100m during night hours or heavy rain for stalker v actor,
+		-- except for NPCs the actor attacked (they must be able to fight back), and only
+		-- after on_enemy_eval so other mods (e.g. AlifeTactics' sound memory) keep the final word
+		local hrs = level.get_time_hours()
+		if (hrs < 4 or hrs > 19 or level.rain_factor() >= 0.4) and load_var(obj,"xr_combat_ignore_enabled",true) ~= false then
+			return false
+		end
+	end
 	
 	if (DEV_DEBUG) then
 		if (xrs_debug_tools and xrs_debug_tools.debug_invis and ene_id == AC_ID) then
@@ -188,7 +209,7 @@ function is_enemy(obj,enemy,no_memory)
 
 	-- NPC was hit by actor always return true. It's for keep_when_attacked condition
 	if (ene_id == AC_ID and load_var(obj,"xr_combat_ignore_enabled",true) == false) then
-		st.enemy_id = ene_id
+		if st then st.enemy_id = ene_id end
 		return true
 	end
 
@@ -203,7 +224,7 @@ function is_enemy(obj,enemy,no_memory)
 		end
 	else
 		-- Ignore enemies during surge, only if npc has a surge job at a smart_terrain and the enemy is greater then 25m (actor 100m) away from the npc's surge job's alife_task position
-		if (xr_conditions.surge_started) then 
+		if (xr_conditions.surge_started()) then  -- was missing the call: the function reference is always truthy
 			local smart = xr_gulag.get_npc_smart(obj)
 			local npc_info = smart and smart.npc_info and smart.npc_info[id]
 			if (npc_info) then
@@ -271,7 +292,7 @@ function is_enemy(obj,enemy,no_memory)
 	end
 
 	-- Store Pure enemy (Enemy without overrides)
-	if (obj:relation(enemy) >= game_object.enemy) then
+	if st and (obj:relation(enemy) >= game_object.enemy) then
 		st.enemy_id = ene_id
 	end
 	
@@ -339,59 +360,78 @@ function npc_in_safe_zone(npc)
 	return false
 end
 
-function is_peaceful_npc(npc)
-	if not npc then return false end
+local PEACEFUL_TTL = 5000            -- ms a computed role stays cached (roles change rarely)
+local JOB_TYPE_TRADER = 15           -- smart job type ids (xlibs xsmart.JOB_TYPE_TRADER / _MECHANIC);
+local JOB_TYPE_MECHANIC = 16         -- 1 is JOB_TYPE_CAMPFIRE_POINT and must NOT count as peaceful
+local service_words = { "trade", "trader", "mechanic", "medic", "barman", "bman", "guide" }
+
+local function has_service_word(s)
+	if type(s) ~= "string" or s == "" then return false end
+	for i = 1, #service_words do
+		if string.find(s, service_words[i], 1, true) then return true end
+	end
+	return false
+end
+
+local function compute_peaceful_role(npc, id)
+	-- Static part of is_peaceful_npc: does this NPC have a service role (trader,
+	-- mechanic, medic, barman, guide)? No condlists are evaluated here: picking a
+	-- condlist can run %effects%, and this runs many times per second.
 
 	-- 1. CLSID check (engine trader classes)
-	local ok, cls = pcall(function() return npc:clsid() end)
+	local ok, cls = pcall(npc.clsid, npc)
 	if ok and cls and (cls == clsid.trader or cls == clsid.script_trader) then
 		return true
 	end
 
 	-- 2. Community check
-	local comm = character_community(npc)
-	if comm == "trader" then
+	if character_community(npc) == "trader" then
 		return true
 	end
 
-	local id = npc:id()
+	-- 3. Active logic section names a service role (e.g. animpoint "...@trader", "...@mechanic")
 	local st = db.storage[id]
-	if not st then return false end
-
-	-- 3. Storage / logic overrides checks
-	if st.overrides then
-		if st.overrides.no_combat_job then
-			return true
-		end
-		if st.overrides.combat_ignore and db.actor then
-			local cond = xr_logic.pick_section_from_condlist(db.actor, npc, st.overrides.combat_ignore.condlist)
-			if cond == "true" then
-				return true
-			end
-		end
-	end
-
-	-- 4. Active section logic check (e.g. animpoint with trader/mechanic/medic/barman or trade config)
-	if st.section_logic and (st.trade or string.find(st.section_logic, "trade") or string.find(st.section_logic, "mechanic") or string.find(st.section_logic, "medic") or string.find(st.section_logic, "barman") or string.find(st.section_logic, "bman") or string.find(st.section_logic, "guide")) then
+	if st and (has_service_word(st.active_section) or has_service_word(st.section_logic)) then
 		return true
 	end
 
-	-- 5. Smart terrain job check
+	-- 4. Smart terrain job check (trader/mechanic job types or service job names)
 	local smart = xr_gulag and xr_gulag.get_npc_smart and xr_gulag.get_npc_smart(npc)
 	local npc_info = smart and smart.npc_info and smart.npc_info[id]
-	if npc_info and npc_info.job then
-		local jt = npc_info.job.job_type or npc_info.job.section or ""
-		if npc_info.job.job_type_id == 1 or string.find(jt, "trader") or string.find(jt, "mechanic") or string.find(jt, "medic") or string.find(jt, "barman") or string.find(jt, "guide") then
+	local job = npc_info and npc_info.job
+	if job then
+		local t_trader = (xsmart and xsmart.JOB_TYPE_TRADER) or JOB_TYPE_TRADER
+		local t_mech = (xsmart and xsmart.JOB_TYPE_MECHANIC) or JOB_TYPE_MECHANIC
+		if job.job_type_id == t_trader or job.job_type_id == t_mech then
 			return true
 		end
-	end
-
-	-- 6. Safe zone check
-	if npc_in_safe_zone(npc) then
-		return true
+		if has_service_word(job.job_type) or has_service_word(job.section) then
+			return true
+		end
 	end
 
 	return false
+end
+
+function is_peaceful_npc(npc)
+	-- True for service NPCs (traders, mechanics, medics, barmen, guides) and NPCs in a
+	-- no-assault safe zone. These never investigate the actor nor enter danger states.
+	-- The role is cached per NPC for PEACEFUL_TTL ms; the safe-zone part stays live.
+	if not npc then return false end
+	local ok_id, id = pcall(npc.id, npc)
+	if not (ok_id and id) then return false end
+
+	local tg = time_global()
+	local role = peaceful_val[id]
+	if role == nil or (peaceful_exp[id] or 0) < tg then
+		role = compute_peaceful_role(npc, id)
+		peaceful_val[id] = role
+		peaceful_exp[id] = tg + PEACEFUL_TTL
+	end
+	if role then return true end
+
+	-- Safe zone check (live: safe_zone_npcs changes with time)
+	return npc_in_safe_zone(npc)
 end
 ----------------------------------------------------------------------------------------------------------------------
 

@@ -20,32 +20,9 @@ local function update_mcm_cache()
 	cfg.monster_alarm_dur = stealth_mcm.get_config("monster_alarm_dur")
 end
 
-local function alive(obj)
-	-- Safe "is this object alive" check: pcall guards against dead objects
-	if not obj or (type(obj) ~= "userdata" and type(obj) ~= "table") then return false end
-	if not (IsStalker(obj) or IsMonster(obj)) then return false end
-	local ok, res = pcall(function() return obj:alive() end)  -- Try calling alive()
-	return ok and res                                         -- Return the result only if the call succeeded
-end
+local alive = stealth_util.alive                          -- Shared safe alive check (stealth_util.script)
 
-local function is_ally_of_actor(npc)
-	-- True when the NPC belongs to a faction that is friendly to the actor,
-	-- or travels in the actor's squad (escort/companion, regardless of goodwill)
-	local ok, gw = pcall(function() return npc:general_goodwill(db.actor) end)  -- Read the NPC's goodwill toward the actor
-	if ok and gw and gw >= (game_relations and game_relations.FRIENDS or 1000) then  -- FRIENDS value or higher = ally
-		return true
-	end
-	local ok2, squad = pcall(function() return npc:get_squad() end)  -- The NPC's squad id (nil if not in a squad)
-	if not ok2 or not squad then return false end                  -- No squad -> cannot be a companion
-	local ok3, my_squad = pcall(function() return db.actor:get_squad() end)  -- The actor's squad id (nil if none)
-	return ok3 and my_squad ~= nil and my_squad == squad          -- Same squad as the actor = companion
-end
-
-local function is_hostile_to_actor(npc)
-	-- True when the NPC's engine relation to the actor is ENEMY (hostile only)
-	local ok, rel = pcall(function() return npc:relation(db.actor) end)
-	return ok and rel == game_object.enemy
-end
+local is_hostile_to_actor = stealth_util.is_hostile_to_actor  -- Shared hostility check (stealth_util.script)
 
 local det_eye  -- The eye widget instance (created lazily by ensure_hud)
 

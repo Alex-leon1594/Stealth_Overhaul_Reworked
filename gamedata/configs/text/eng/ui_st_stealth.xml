@@ -263,10 +263,10 @@
 	</string>
 
 	<string id="ui_mcm_stealth_at_disclosure_gate">
-		<text>AT hit-disclosure gate</text>
+		<text>Squad disclosure gate (xlibs/AT)</text>
 	</string>
 	<string id="ui_mcm_stealth_at_disclosure_gate_desc">
-		<text>When AlifeTactics is installed, squadmates only learn your position after an attack if they can actually see you or are already fighting you. Prevents the whole squad from magically knowing where you are after an unseen hit. Disable to restore AT's stock disclosure behavior.</text>
+		<text>When xlibs is installed (AlifeTactics and other Alife mods), an NPC is only told your position through xlibs' enemy disclosure if it can actually see you or is already fighting you. Prevents a whole squad from magically knowing where you are after an unseen hit. Disable to restore the stock disclosure behavior.</text>
 	</string>
 
 </string_table>

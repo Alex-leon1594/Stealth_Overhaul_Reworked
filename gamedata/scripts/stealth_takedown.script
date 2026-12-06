@@ -7,12 +7,7 @@ local last_update = 0
 local takedown_cd = 0
 local corpse_cleanup_timer = 0  -- Timestamp (ms) of the last corpse-registry cleanup
 
-local function alive(obj)
-	if not obj or (type(obj) ~= "userdata" and type(obj) ~= "table") then return false end
-	if not (IsStalker(obj) or IsMonster(obj)) then return false end
-	local ok, res = pcall(function() return obj:alive() end)
-	return ok and res
-end
+local alive = stealth_util.alive                          -- Shared safe alive check (stealth_util.script)
 
 function is_corpse_hidden(obj)
 	local c = corpses[obj:id()]
@@ -33,13 +28,14 @@ local function on_eval_danger(npc, flags)
 	end
 end
 
--- fires the same callbacks as "Stealth Kill Detection Fix" so quests, loot
--- and statistics see the kill, without NPCs aggroing the actor
+-- Extra notifications for a silent kill. The regular death path is NOT re-sent here:
+-- best:kill(db.actor) already makes the engine run the stalker's death_callback, which
+-- fires npc_on_death_callback(victim, actor) once. Sending it again doubled loot, kill
+-- statistics and task progress, and passed the weapon where listeners expect the killer.
 local function notify_silent_kill(victim)
 	local weapon = db.actor and db.actor:active_item()
-	pcall(SendScriptCallback, "npc_on_death_callback", victim, weapon)
 	pcall(SendScriptCallback, "npc_on_silent_kill_callback", victim, db.actor, weapon, true)
-	last_s_killed = victim:id()  -- Track the last silent kill as a global (Stealth Kill Detection Fix reads it)
+	last_s_killed = victim:id()  -- Last silent kill id (module field: stealth_takedown.last_s_killed)
 	pcall(function()
 		local stats = game_statistics.actor_statistics
 		if not stats["silent_kills"] then
@@ -47,6 +43,22 @@ local function notify_silent_kill(victim)
 		end
 		game_statistics.increment_statistic("silent_kills")
 	end)
+end
+
+local function is_protected_target(npc)
+	-- NPCs a takedown must never pick: companions, story/unscriptable characters,
+	-- invulnerable NPCs and traders/peaceful service NPCs.
+	if npc:has_info("npcx_is_companion") then return true end
+	if xcreature and xcreature.is_companion and xcreature.is_companion(npc) then return true end
+	local ok_inv, inv = pcall(npc.invulnerable, npc)
+	if ok_inv and inv then return true end
+	if get_object_story_id(npc:id()) then return true end
+	if xcreature and xcreature.is_unscriptable then
+		local ok_u, unscr = pcall(xcreature.is_unscriptable, npc)
+		if ok_u and unscr then return true end
+	end
+	if xr_combat_ignore and xr_combat_ignore.is_peaceful_npc and xr_combat_ignore.is_peaceful_npc(npc) then return true end
+	return false
 end
 
 local function try_takedown()
@@ -64,7 +76,7 @@ local function try_takedown()
 
 	for id in pairs(stealth_noise.online_npcs) do
 		local npc = level and level.object_by_id(id)
-		if npc and IsStalker(npc) and alive(npc) and npc:id() ~= AC_ID then
+		if npc and IsStalker(npc) and alive(npc) and npc:id() ~= AC_ID and not is_protected_target(npc) then
 			if npc:position():distance_to_sqr(ap) <= 4.84 then
 				if not npc:see(db.actor) and not npc:best_enemy() then
 					local st = db.storage[id]
@@ -95,10 +107,9 @@ local function try_takedown()
 	-- (visual_memory_manager) needs it while the victim is still alive.
 	local victim_squad_id = nil
 	if get_object_squad then
-		local ok, squad = pcall(function() return get_object_squad(best) end)
+		local ok, squad = pcall(get_object_squad, best)
 		if ok and squad then
-			local ok2, sid = pcall(function() return squad:id() end)
-			if ok2 then victim_squad_id = sid end
+			victim_squad_id = squad.id  -- Server squad: `id` is a field; squad:id() raised and silently disabled the feature
 		end
 	end
 
@@ -122,6 +133,19 @@ end
 function on_weapon_fired()
 	if not (stealth_mcm.get_config("takedown") and db.actor and db.actor:alive()) then return end
 	local wpn = db.actor:active_item()
+	if not (wpn and IsWeapon(wpn) and IsMelee(wpn)) then return end
+	try_takedown()
+end
+
+-- Fallback trigger: the knife strike runs on the HUD fire states (eFire = 5, eFire2 = 6),
+-- which also emit actor_on_hud_animation_mark (same signal AlifeTactics uses for its
+-- knife-miss alert). A strike that already succeeded sets takedown_cd, so the two
+-- triggers can never kill twice for one swing.
+local HUD_STATE_FIRE, HUD_STATE_FIRE2 = 5, 6
+local function on_hud_animation_mark(state, mark, obj)
+	if state ~= HUD_STATE_FIRE and state ~= HUD_STATE_FIRE2 then return end
+	if not (stealth_mcm.get_config("takedown") and db.actor and db.actor:alive()) then return end
+	local wpn = obj or db.actor:active_item()
 	if not (wpn and IsWeapon(wpn) and IsMelee(wpn)) then return end
 	try_takedown()
 end
@@ -202,33 +226,63 @@ function save_state(m_data)
 end
 
 function load_state(m_data)
-	-- Restore the hidden-corpse registry after a save/load: keep only entries
-	-- whose corpse object still exists (the engine cleaned up the rest), and
-	-- re-apply the invisibility flags so a restored corpse stays hidden.
+	-- Restore the hidden-corpse registry. load_state runs before the level's
+	-- objects exist (level.object_by_id is still nil here), so the entries are
+	-- kept as they are and the invisibility flags are re-applied later: in
+	-- actor_on_first_update and whenever a corpse comes online. Entries whose
+	-- server object is gone are pruned by the 30 s cleanup in stealth_takedown_update.
 	corpses = {}
 	local saved = m_data and m_data.stealth_corpses
 	if not (saved and type(saved) == "table") then return end
-	local restored = 0
 	for id, c in pairs(saved) do
-		local obj = level and level.object_by_id(id)  -- Resolve the corpse object
-		if obj and IsStalker(obj) and not alive(obj) then                -- Object still exists and is a corpse
-			corpses[id] = c                            -- Restore the hidden entry
-			restored = restored + 1
-			pcall(function() obj:set_corpse_ready(false) end)  -- Not lootable (safe call)
-			pcall(function() obj:set_visible(false) end)       -- Invisible in the world (safe call)
+		if type(id) == "number" and type(c) == "table" then
+			corpses[id] = c
+		end
+	end
+end
+
+local function reapply_hidden(obj)
+	-- Make a hidden corpse invisible and unlootable again. The engine flags do not
+	-- survive a save/load or the corpse going offline; the registry entry does.
+	if not obj then return end
+	local c = corpses[obj:id()]
+	if not (c and c.hidden) then return end
+	if not (IsStalker(obj) and not alive(obj)) then return end
+	pcall(function() obj:set_corpse_ready(false) end)
+	pcall(function() obj:set_visible(false) end)
+end
+
+local function on_object_net_spawn(obj)
+	-- A hidden corpse came online (level load or entering the online radius)
+	if obj and corpses[obj:id()] then reapply_hidden(obj) end
+end
+
+local function on_first_update()
+	-- Level objects are online now: re-hide every restored corpse already present
+	local restored = 0
+	for id, c in pairs(corpses) do
+		if c.hidden then
+			local obj = level.object_by_id(id)
+			if obj then
+				reapply_hidden(obj)
+				restored = restored + 1
+			end
 		end
 	end
 	if restored > 0 then
-		stealth_log.log("Corpse hiding: restored " .. restored .. " hidden corpse(s) from save state", "SYSTEM")
+		stealth_log.log("Corpse hiding: re-hid " .. restored .. " restored corpse(s) after load", "SYSTEM")
 	end
 end
 
 function on_game_start()
 	RegisterScriptCallback("actor_on_update", stealth_takedown_update)
 	RegisterScriptCallback("actor_on_weapon_fired", on_weapon_fired)
+	RegisterScriptCallback("actor_on_hud_animation_mark", on_hud_animation_mark)  -- Knife strike fallback (vanilla 1.5.3 callback)
 	RegisterScriptCallback("npc_on_eval_danger", on_eval_danger)
 	RegisterScriptCallback("save_state", save_state)
 	RegisterScriptCallback("load_state", load_state)
+	RegisterScriptCallback("actor_on_first_update", on_first_update)
+	RegisterScriptCallback("game_object_on_net_spawn", on_object_net_spawn)  -- Modded exes callback (already used by stealth_noise)
 end
 
 -- Export local functions for unit testing

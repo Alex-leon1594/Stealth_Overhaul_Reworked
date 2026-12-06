@@ -60,28 +60,9 @@ local last_refresh = 0    -- Timestamp (ms) of the last full registry refresh
 local purge_timer = 0     -- Timestamp (ms) of the last purge_stale() run (throttled to 1 Hz)
 local handoff_logged = false  -- One-time log flag for the AlifeTactics handoff
 
-local function alive(obj)
-	-- Safe alive check via pcall (the object may be destroyed/invalid)
-	if not obj or (type(obj) ~= "userdata" and type(obj) ~= "table") then return false end
-	if not (IsStalker(obj) or IsMonster(obj)) then return false end
-	local ok, res = pcall(function() return obj:alive() end)  -- Attempt the call
-	return ok and res                                         -- Return the result only on success
-end
+local alive = stealth_util.alive                          -- Shared safe alive check (stealth_util.script)
 
-local function is_ally_of_actor(npc)
-	-- True when the NPC's faction goodwill toward the actor is FRIENDS or higher
-	local ok, gw = pcall(function() return npc:general_goodwill(db.actor) end)  -- Read goodwill
-	return ok and gw and gw >= (game_relations and game_relations.FRIENDS or 1000)  -- FRIENDS threshold (default 1000)
-end
-
-local function is_hostile_to_actor(npc)
-	-- True when the NPC's engine relation to the actor is ENEMY (hostile faction),
-	-- matching the game_relations.ltx attitude thresholds (enemy = attitude < -999).
-	-- Neutrals (goodwill 0) and friends return false — they must not go on alert
-	-- from mere footsteps.
-	local ok, rel = pcall(function() return npc:relation(db.actor) end)  -- Engine relation check
-	return ok and rel == game_object.enemy  -- Hostile only
-end
+local is_hostile_to_actor = stealth_util.is_hostile_to_actor  -- Shared hostility check (stealth_util.script)
 
 local function refresh_registry()
 	-- Full rescan of db.storage to rebuild the online_npcs list (fallback for missed net events)
@@ -188,8 +169,16 @@ function is_suspect(npc)
 	return st and st.stealth_suspect and st.stealth_suspect > time_global()  -- Suspect until the stored timestamp passes
 end
 
-function investigate(npc, pos, level)
-	-- Send an NPC to investigate a position; level 1 = casual, level 2 = high alert
+local HIGH_ALERT_REARM = 2000  -- Minimum ms between two high-alert danger stamps on the same NPC
+
+local function at_danger_active()
+	-- True when AlifeTactics' danger scheme owns xr_danger (it replaces set_script_danger
+	-- at runtime and understands a 5th "strength" argument: faint/solid/watch/rush).
+	return at_danger ~= nil and xr_danger ~= nil and xr_danger.set_script_danger == at_danger.set_script_danger
+end
+
+function investigate(npc, pos, alert_lvl)
+	-- Send an NPC to investigate a position; alert_lvl 1 = casual, 2 = high alert
 	if not (npc and alive(npc) and IsStalker(npc)) then return end  -- Only alive stalkers
 	if npc:id() == AC_ID then return end            -- Never the actor
 	if not is_hostile_to_actor(npc) then return end  -- Neutrals and allies never investigate the player
@@ -198,18 +187,31 @@ function investigate(npc, pos, level)
 	if IsWounded(npc) or character_community(npc) == "zombied" then return end  -- Wounded/zombies ignore noises
 	if (xr_combat_ignore and xr_combat_ignore.is_peaceful_npc and xr_combat_ignore.is_peaceful_npc(npc)) or (xr_combat_ignore and xr_combat_ignore.npc_in_safe_zone and xr_combat_ignore.npc_in_safe_zone(npc)) then return end  -- Traders/peaceful/safe-zone NPCs never investigate
 
-	level = level or 1                              -- Default alert level 1
-	if level >= 2 then
-		-- High alert: use the danger system with a longer persistence
+	alert_lvl = alert_lvl or 1                      -- Default alert level 1
+	local st = db.storage[npc:id()]
+	local tg = time_global()
+	local at_on = at_danger_active()
+	if alert_lvl >= 2 then
+		-- High alert: use the danger system with a longer persistence.
+		-- Re-arm at most every HIGH_ALERT_REARM ms (this runs every 250 ms per NPC).
+		if st and st.stealth_hi_alert and st.stealth_hi_alert > tg then return end
+		if st then st.stealth_hi_alert = tg + HIGH_ALERT_REARM end
 		if xr_danger and xr_danger.set_script_danger then
-			xr_danger.set_script_danger(npc, 4000 + level * 2000, AC_ID, vec_set(pos))  -- Script danger at the noise position
+			-- 5th arg is AT's reaction grade ("solid" = walk over and investigate); vanilla ignores it
+			xr_danger.set_script_danger(npc, 4000 + alert_lvl * 2000, AC_ID, vec_set(pos), "solid")
 		else
 			state_mgr.set_state(npc, "threat_danger", nil, nil, {look_position = vec_set(pos)})  -- Fallback: force the danger state
 		end
 		suspect(npc, 6000)                          -- Keep them suspicious for 6 s
 	else
 		if is_suspect(npc) then return end          -- Already suspicious -> don't spam states
-		state_mgr.set_state(npc, "threat_danger", nil, nil, {look_position = vec_set(pos)})  -- Send them to investigate the position
+		if at_on then
+			-- Under AlifeTactics, a direct state_mgr call fights AT's danger action;
+			-- a "faint" stamp makes AT play a standing look toward the sound instead.
+			xr_danger.set_script_danger(npc, 4000, AC_ID, vec_set(pos), "faint")
+		else
+			state_mgr.set_state(npc, "threat_danger", nil, nil, {look_position = vec_set(pos)})  -- Send them to investigate the position
+		end
 		suspect(npc, 5000)                          -- Keep them suspicious for 5 s
 	end
 end
@@ -449,51 +451,58 @@ function on_item_drop(obj, type)
 	stealth_log.log(string.format("Item dropped (%s): noise generated at actor position (radius %.1fm)", obj and obj:section() or "unknown", radius), "NOISE")
 end
 
--- ============ AlifeTactics hit-disclosure gate ============
--- AT's at_disclosure force-injects the shooter into the whole squad's memory
--- on the first faction-enemy hit, even when nobody saw or heard the attack
--- ("magic" squad-wide knowledge of your position). We wrap xcombat.disclose_enemy
--- (AT's only disclosure entry point, resolved live at call time) so that
--- disclosures of the ACTOR only go through when the member actually sees the
--- actor or is already fighting him. NPC-vs-NPC disclosures and all other
--- callers pass through untouched. Toggle via the MCM `at_disclosure_gate`
--- option (default ON). Verified safe:
---   * xcombat.disclose_enemy is the sole disclosure call site in AT
---     (at_disclosure.script:38, resolved at call time, not cached).
---   * The return value is only used for logging/counting in AT, so returning
---     false on a suppressed disclosure breaks nothing.
---   * The gate only ever fires for who == AC_ID; every other call returns
---     through the original function unchanged.
-local _orig_disclose_enemy = nil
+-- ============ xlibs enemy-disclosure gate ============
+-- xlibs exposes one "disclose an enemy to an NPC" entry point that injects the
+-- target into the NPC's memory and (on modded exes) shares it squad-wide:
+--   * xlibs <= 1.8.x : xcombat.disclose_enemy(npc, enemy, opts)  (AT 1.2.0 at_disclosure)
+--   * xlibs 1.10.x   : xcombat.show_enemy(npc, enemy, opts)      (renamed; AT 1.3.0 no
+--     longer ships at_disclosure, but other mods/AT features can still call it)
+-- We wrap whichever exists so that disclosures of the ACTOR only go through when
+-- the member actually sees the actor or is already fighting him (no "magic"
+-- squad-wide knowledge of your position). NPC-vs-NPC disclosures pass through
+-- untouched. Callers only use the boolean result for logging/counting, so
+-- returning false on a suppressed disclosure breaks nothing. Both names are
+-- resolved at call time by their callers (xcombat.<fn>), so wrapping the table
+-- field is enough. Toggle via the MCM `at_disclosure_gate` option (default ON).
+local DISCLOSE_FNS = { "show_enemy", "disclose_enemy" }
+local _orig_disclose = {}   -- fn name -> original function
 
-local function _at_gate_disclose(npc, enemy, opts)
-	if enemy and enemy:id() == AC_ID and stealth_mcm.get_config("at_disclosure_gate") then
-		-- Actor-initiated disclosure: only allow it when the member can see
-		-- the actor or is already fighting him (not a "magic" reveal).
-		local ok, sees = pcall(function() return npc and npc:see(enemy) end)  -- Member has the actor in sight?
-		local ok2, be = pcall(function() return npc and npc:best_enemy() end) -- Member already fighting?
-		local engaging = ok and sees == true
-		if not engaging and ok2 and be and be:id() == enemy:id() then
-			engaging = true
-		end
-		if not engaging then
+local function _actor_reveal_allowed(npc, enemy)
+	-- Allow an actor disclosure only when the member can see the actor or already fights him
+	if not npc then return false end
+	local ok, sees = pcall(npc.see, npc, enemy)
+	if ok and sees == true then return true end
+	local ok2, be = pcall(npc.best_enemy, npc)
+	return ok2 and be ~= nil and be:id() == enemy:id()
+end
+
+local function _make_gate(name)
+	return function(npc, enemy, opts)
+		if enemy and enemy:id() == AC_ID and stealth_mcm.get_config("at_disclosure_gate")
+			and not _actor_reveal_allowed(npc, enemy) then
 			return false  -- Suppress the disclosure for this member
 		end
+		local orig = _orig_disclose[name]
+		if orig then return orig(npc, enemy, opts) end
+		return false
 	end
-	if _orig_disclose_enemy then
-		return _orig_disclose_enemy(npc, enemy, opts)
-	end
-	return false
 end
 
 local function patch_at_disclosure_gate()
-	-- Called on game start; wraps xcombat.disclose_enemy once if it exists.
-	if _orig_disclose_enemy or not xcombat then return end  -- Already patched or no xlibs
-	local ok, fn = pcall(function() return xcombat.disclose_enemy end)
-	if not (ok and type(fn) == "function") then return end  -- xlibs too old / not installed
-	_orig_disclose_enemy = xcombat.disclose_enemy           -- Keep the original
-	xcombat.disclose_enemy = _at_gate_disclose              -- Install our wrapper
-	stealth_log.log("AlifeTactics disclosure gate active (squadmates only learn position if visible/in-combat)", "CONFIG")
+	-- Called on game start; wraps each xlibs disclosure function once if it exists.
+	if not xcombat then return end                           -- xlibs not installed
+	local wrapped = {}
+	for _, name in ipairs(DISCLOSE_FNS) do
+		local fn = rawget(xcombat, name)
+		if type(fn) == "function" and not _orig_disclose[name] then
+			_orig_disclose[name] = fn                        -- Keep the original
+			xcombat[name] = _make_gate(name)                 -- Install our wrapper
+			wrapped[#wrapped + 1] = name
+		end
+	end
+	if #wrapped > 0 then
+		stealth_log.log("xlibs disclosure gate active on xcombat." .. table.concat(wrapped, ", xcombat.") .. " (squadmates only learn your position if they see you / already fight you)", "CONFIG")
+	end
 end
 
 function on_game_start()

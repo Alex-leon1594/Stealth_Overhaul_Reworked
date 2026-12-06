@@ -1,0 +1,40 @@
+-- Stealth Overhaul: shared helpers (one copy instead of one per module)
+--
+-- All helpers are safe on destroyed objects and on non-creature game objects
+-- (lamps, boxes, physics props): they never touch a luabind member that the
+-- object's class does not expose. No closures are created per call.
+
+local IsStalker, IsMonster, pcall, type = IsStalker, IsMonster, pcall, type
+
+function alive(obj)
+	-- True only for a living stalker/monster. IsStalker() is checked first because it
+	-- only reads clsid(); calling alive() on a physic_object logs a luabind error.
+	if not obj or (type(obj) ~= "userdata" and type(obj) ~= "table") then return false end
+	if not (IsStalker(obj) or IsMonster(obj)) then return false end
+	local ok, res = pcall(obj.alive, obj)
+	return ok and res or false
+end
+
+function is_hostile_to_actor(npc)
+	-- True when the NPC's engine relation to the actor is ENEMY (hostile only).
+	-- Neutrals and friends return false: they must not hunt the player for noises.
+	local actor = db.actor
+	if not (npc and actor) then return false end
+	local ok, rel = pcall(npc.relation, npc, actor)
+	return ok and rel == game_object.enemy
+end
+
+function is_ally_of_actor(npc)
+	-- True when the NPC's goodwill toward the actor is FRIENDS or higher, or it travels
+	-- in the actor's squad (escort/companion, regardless of goodwill).
+	local actor = db.actor
+	if not (npc and actor) then return false end
+	local ok, gw = pcall(npc.general_goodwill, npc, actor)
+	if ok and gw and gw >= (game_relations and game_relations.FRIENDS or 1000) then
+		return true
+	end
+	local ok2, squad = pcall(npc.get_squad, npc)
+	if not (ok2 and squad) then return false end
+	local ok3, my_squad = pcall(actor.get_squad, actor)
+	return ok3 and my_squad ~= nil and my_squad == squad
+end

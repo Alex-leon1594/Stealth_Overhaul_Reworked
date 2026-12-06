@@ -117,7 +117,7 @@
 		<text>Vision con linterna entre NPC</text>
 	</string>
 	<string id="ui_mcm_stealth_npc_flash_desc">
-		<text>Cuando esta activo, un NPC que ve a otro NPC con la linterna encendida desde lejos recibe un breve aumento de vision. AÃ±ade inmersion pero puede reducir los FPS en mapas con muchos NPC. Desactivado por defecto.</text>
+		<text>Cuando esta activo, un NPC que ve a otro NPC con la linterna encendida desde lejos recibe un breve aumento de vision. Añade inmersion pero puede reducir los FPS en mapas con muchos NPC. Desactivado por defecto.</text>
 	</string>
 	<string id="ui_mcm_stealth_michiko_patch">
 		<text>Parche para el clima de Michiko</text>
@@ -268,10 +268,10 @@
 	</string>
 
 	<string id="ui_mcm_stealth_at_disclosure_gate">
-		<text>Filtro de revelacion de AT</text>
+		<text>Filtro de revelacion de escuadron (xlibs/AT)</text>
 	</string>
 	<string id="ui_mcm_stealth_at_disclosure_gate_desc">
-		<text>Cuando AlifeTactics esta instalado, los companeros de escuadron solo conocen tu posicion tras un ataque si pueden verte o ya estan combatiendo contigo. Evita que todo el escuadron sepa magicamente donde estas tras un golpe no visto. Desactiva para restaurar el comportamiento original de AT.</text>
+		<text>Con xlibs instalado (AlifeTactics y otros mods Alife), un NPC solo recibe tu posicion mediante la revelacion de enemigos de xlibs si puede verte o ya esta combatiendo contigo. Evita que todo el escuadron sepa magicamente donde estas tras un golpe no visto. Desactiva para restaurar el comportamiento original.</text>
 	</string>
 
 </string_table>

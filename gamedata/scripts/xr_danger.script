@@ -20,19 +20,19 @@ DangerIgnoreActor = utils_data.collect_section(ini,"danger_object_actor",true)
 ini = nil
 
 local script_danger = {}
+-- Danger type -> config row. danger_object.hit/sound/visual are PerceiveType values that
+-- share the numbers of entity_attacked/attack_sound/bullet_ricochet (2/1/0), so listing
+-- them here overwrote those three keys and made the code read the wrong LTX rows.
+-- Same mapping as AlifeTactics' at_danger (which deletes the hit/sound/visual rows).
 local bd_types = {
-
-	[danger_object.grenade] 		= "grenade",
-	[danger_object.entity_corpse] 	= "entity_corpse",
-	[danger_object.entity_attacked] = "entity_attacked",
-	[danger_object.attacked] 		= "attacked",
 	[danger_object.bullet_ricochet] = "bullet_ricochet",
-	[danger_object.enemy_sound] 	= "enemy_sound",
 	[danger_object.attack_sound] 	= "attack_sound",
+	[danger_object.entity_attacked] = "entity_attacked",
 	[danger_object.entity_death] 	= "entity_death",
-	[danger_object.hit]				= "hit",
-	[danger_object.sound]			= "sound",
-	[danger_object.visual]			= "visual"
+	[danger_object.entity_corpse] 	= "entity_corpse",
+	[danger_object.attacked] 		= "attacked",
+	[danger_object.grenade] 		= "grenade",
+	[danger_object.enemy_sound] 	= "enemy_sound",
 }
 
 local function is_actor_danger(bd)
@@ -306,25 +306,22 @@ local function eval_danger(self)
 	local id = npc:id()
 	local tg = time_global()
 	local bd_type = danger:type()
-	if type(self.a.danger_time) == "boolean" then
-		self.a.danger_time = nil
-	end
-	if type(self.a.inertion) == "boolean" then
-		self.a.inertion = nil
-	end
 
-	local old_time = tonumber(self.a.danger_time)
-	local old_inertion = tonumber(self.a.inertion)
-	if (old_time and old_inertion) then
-		local new_time = tonumber(get_danger_time(danger, npc)) or 0
-		if bd_type == self.a.type and new_time <= old_time then
-
-			if tg < old_time + old_inertion then
+	-- If we have a danger in memory...
+	if (self.a.inertion and self.a.danger_time) then
+		-- And the new danger is the same type and not more recent...
+		-- Coerce the stored time: saves from a pre-fix build may hold `false`
+		-- (danger:time() can return false) -> never do arithmetic on a boolean.
+		local old_time = tonumber(self.a.danger_time) or 0
+		if bd_type == self.a.type and get_danger_time(danger, npc) <= old_time then
+			-- Check if we are still within the inertion period.
+			if tg < old_time + tonumber(self.a.inertion) then
 				return true -- Yes, keep the danger state.
 			else
 				return false -- No, inertion is over. Ignore this old danger.
 			end
 		end
+		
 	end
 
 	local actor_related = is_actor_danger(danger)
@@ -513,6 +510,7 @@ local function script_action_danger_corpse(npc,st,bd,best_danger_object,dependen
 	--utils_data.debug_write("script_action_danger_corpse")
 	-- In this case corpse is best_danger_object; dependent_object should be killer or it's probably nil
 	local bdo = best_danger_object or dependent_object
+	if not bdo then return end
 
 	local dst = db.storage[bdo:id()]
 	local killer = dependent_object or dst and dst.death_by_id and (db.storage[dst.death_by_id] and db.storage[dst.death_by_id].object or level.object_by_id(dst.death_by_id))
@@ -522,9 +520,10 @@ local function script_action_danger_corpse(npc,st,bd,best_danger_object,dependen
 		local squad = get_object_squad(npc)
 		if (squad) then
 			for k in squad:squad_members() do
-				npc = db.storage[k.id] and db.storage[k.id].object or level.object_by_id(k.id)
-				if(npc) then
-					npc:force_set_goodwill( -1000, killer)
+				-- separate local: reusing `npc` here made the rest of this function act on the last squad member
+				local member = db.storage[k.id] and db.storage[k.id].object or level.object_by_id(k.id)
+				if(member) then
+					member:force_set_goodwill( -1000, killer)
 				end
 			end
 		else
@@ -617,9 +616,11 @@ local function script_action_danger_corpse(npc,st,bd,best_danger_object,dependen
 		st.stage = 6
 	elseif (st.stage == 6) then
 		local new_vid = utils_obj.try_go_cover(npc,dst and dst.killer_last_known_position or bdo and bdo:position() or npc:position())
-		if (new_vid) then 
-			st.lvid = utils_obj.send_to_nearest_accessible_vertex(npc,st.lvid)
-			state_mgr.set_state(npc,"hide_na",nil,nil,{look_position = dst and dst.killer_last_known_position or dst.object and dst.object:position()})
+		if (new_vid) then
+			-- st.lvid is nil here (cleared in stage 5): move to the cover vertex just found
+			st.lvid = utils_obj.send_to_nearest_accessible_vertex(npc,new_vid)
+			local look = dst and (dst.killer_last_known_position or (dst.object and dst.object:position())) or (bdo and bdo:position())
+			state_mgr.set_state(npc,"hide_na",nil,nil,{look_position = look})
 		end
 	end
 end
