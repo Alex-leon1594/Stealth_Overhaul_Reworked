@@ -306,22 +306,25 @@ local function eval_danger(self)
 	local id = npc:id()
 	local tg = time_global()
 	local bd_type = danger:type()
+	if type(self.a.danger_time) == "boolean" then
+		self.a.danger_time = nil
+	end
+	if type(self.a.inertion) == "boolean" then
+		self.a.inertion = nil
+	end
 
-	-- If we have a danger in memory...
-	if (self.a.inertion and self.a.danger_time) then
-		-- And the new danger is the same type and not more recent...
-		-- Coerce the stored time: saves from a pre-fix build may hold `false`
-		-- (danger:time() can return false) -> never do arithmetic on a boolean.
-		local old_time = tonumber(self.a.danger_time) or 0
-		if bd_type == self.a.type and get_danger_time(danger, npc) <= old_time then
-			-- Check if we are still within the inertion period.
-			if tg < old_time + tonumber(self.a.inertion) then
+	local old_time = tonumber(self.a.danger_time)
+	local old_inertion = tonumber(self.a.inertion)
+	if (old_time and old_inertion) then
+		local new_time = tonumber(get_danger_time(danger, npc)) or 0
+		if bd_type == self.a.type and new_time <= old_time then
+
+			if tg < old_time + old_inertion then
 				return true -- Yes, keep the danger state.
 			else
 				return false -- No, inertion is over. Ignore this old danger.
 			end
 		end
-		
 	end
 
 	local actor_related = is_actor_danger(danger)
