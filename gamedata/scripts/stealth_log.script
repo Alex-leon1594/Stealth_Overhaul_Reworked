@@ -26,7 +26,9 @@
 -- most every 250 ms (or immediately for WARN/ERROR/SYSTEM), and the file is rotated to
 -- stealth_overhaul.old.log when it exceeds MAX_LOG_BYTES at session start.
 
-MOD_VERSION = "5.24"
+STEALTH_REWORKED = true  -- Marker checked by stealth_compat.script (this file is Stealth Overhaul Reworked's own)
+
+MOD_VERSION = "5.36"
 
 local LOG_NAME      = "stealth_overhaul.log"
 local OLD_LOG_NAME  = "stealth_overhaul.old.log"

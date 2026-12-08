@@ -4,6 +4,8 @@
 	modified_by: Alex
 --]]
 
+STEALTH_REWORKED = true  -- Marker checked by stealth_compat.script (this file is Stealth Overhaul Reworked's own)
+
 fighting_with_actor_npcs = {}
 safe_zone_npcs = {}
 

@@ -1,0 +1,118 @@
+-- Stealth Overhaul Reworked: compatibility check
+--
+-- Several mods ship files with the same names as this mod's (the original Stealth Overhaul by
+-- xcvb, GAMMA's weather pack, AI packs, translations...). In MO2 the mod with the higher priority
+-- wins, silently: a lower-priority Stealth Overhaul Reworked would run with someone else's vision
+-- or danger script. On the first update of each session this module checks that every script
+-- of the mod is really ours, that the original addon is not active and that our texts are
+-- loaded, and tells the player what to fix (news tip + log).
+
+STEALTH_REWORKED = true
+
+-- Every script of this mod defines STEALTH_REWORKED = true. A script without it was replaced
+-- by another mod with a higher MO2 priority.
+OWN_SCRIPTS = {
+	"visual_memory_manager", "xr_danger", "xr_combat_ignore", "stealth_mcm", "stealth_nvg",
+	"trans_outfit", "stealth_hud", "stealth_log", "stealth_meet", "stealth_noise",
+	"stealth_takedown", "stealth_ui", "stealth_util",
+}
+
+-- Files shipped only by the original Stealth Overhaul (xcvb), which this mod replaces. Its light
+-- gem draws on top of our HUD and its scripts fight ours: it must be disabled.
+ORIGINAL_ADDON_FILES = { "light_gem_mcm.script", "camp_lum.script" }
+
+-- A text id added by a recent version: when it does not translate, another mod's
+-- ui_st_stealth.xml (a translation pack, an older Stealth) overrides ours.
+local TEXT_PROBE = "ui_mcm_stealth_fog_vision"
+
+local FALLBACK = {   -- English, used when our own texts are the ones missing
+	st_stealth_compat_replaced = "Stealth Overhaul Reworked: another mod replaces %s. Move Stealth Overhaul Reworked to the bottom of the MO2 mod list (highest priority, it must win).",
+	st_stealth_compat_original = "Stealth Overhaul Reworked: the original Stealth Overhaul (xcvb) is active. Disable it in MO2: this mod replaces it.",
+	st_stealth_compat_text = "Stealth Overhaul Reworked: another mod replaces its texts (ui_st_stealth.xml), so new MCM options show raw names. Place Stealth Overhaul Reworked below translation packs in the MO2 mod list (higher priority).",
+}
+
+local function text(id)
+	local t = game and game.translate_string and game.translate_string(id)
+	if not t or t == id then return FALLBACK[id] end
+	return t
+end
+
+local function replaced_scripts()
+	local out = {}
+	for _, name in ipairs(OWN_SCRIPTS) do
+		local ok, mod = pcall(function() return _G[name] end)
+		local mine = ok and type(mod) == "table" and rawget(mod, "STEALTH_REWORKED") == true
+		if not mine then out[#out + 1] = name .. ".script" end
+	end
+	return out
+end
+
+local function original_addon_files()
+	local out = {}
+	local fs = getFS and getFS()
+	if not fs then return out end
+	for _, f in ipairs(ORIGINAL_ADDON_FILES) do
+		local ok, found = pcall(fs.exist, fs, "$game_scripts$", f)
+		if ok and found ~= nil and found ~= false and found ~= 0 then out[#out + 1] = f end
+	end
+	return out
+end
+
+local function texts_overridden()
+	if not (game and game.translate_string) then return false end
+	return game.translate_string(TEXT_PROBE) == TEXT_PROBE
+end
+
+function check()
+	-- Returns the list of messages to show (empty when everything is in place)
+	local msgs = {}
+	local original = original_addon_files()
+	if #original > 0 then
+		msgs[#msgs + 1] = {text("st_stealth_compat_original"), "original addon files found: " .. table.concat(original, ", ")}
+	end
+	local replaced = replaced_scripts()
+	if #replaced > 0 then
+		local list = table.concat(replaced, ", ")
+		msgs[#msgs + 1] = {string.format(text("st_stealth_compat_replaced"), list), "scripts replaced by another mod: " .. list}
+	end
+	if texts_overridden() then
+		msgs[#msgs + 1] = {text("st_stealth_compat_text"), "texts overridden: " .. TEXT_PROBE .. " does not translate"}
+	end
+	return msgs
+end
+
+local function log(line)
+	if stealth_log and rawget(stealth_log, "STEALTH_REWORKED") and stealth_log.log then
+		stealth_log.log(line, "CONFIG")
+	else
+		printf("[Stealth Overhaul Reworked] %s", line)
+	end
+end
+
+local function report()
+	local ok, msgs = pcall(check)
+	if not ok then
+		log("Compatibility check failed: " .. tostring(msgs))
+		return true
+	end
+	if #msgs == 0 then
+		log("Compatibility check: all scripts and texts are this mod's own, original addon not active")
+		return true
+	end
+	for _, m in ipairs(msgs) do
+		log("COMPATIBILITY PROBLEM: " .. m[2])
+		if news_manager and news_manager.send_tip and db.actor then
+			news_manager.send_tip(db.actor, m[1], nil, nil, 20000)
+		end
+	end
+	return true
+end
+
+local function on_first_update()
+	-- A few seconds after loading, so the tip is not lost behind the loading screen
+	CreateTimeEvent("stealth_compat", "report", 5, report)
+end
+
+function on_game_start()
+	RegisterScriptCallback("actor_on_first_update", on_first_update)
+end

@@ -5,6 +5,8 @@
 --]]
 
 --------------------
+STEALTH_REWORKED = true  -- Marker checked by stealth_compat.script (this file is Stealth Overhaul Reworked's own)
+
 evaid = 188113
 actid = 188113
 --------------------

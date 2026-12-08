@@ -1,6 +1,8 @@
 -- Stealth Overhaul: NPC NVG system (rank-gated, visible eye dot, torch off)
 -- ported from Stealth 2.31 (by xcvb), adapted for the Reworked build
 
+STEALTH_REWORKED = true  -- Marker checked by stealth_compat.script (this file is Stealth Overhaul Reworked's own)
+
 stealth_nvg_ps = {}
 local particles_t = {}
 local allow_upd = false

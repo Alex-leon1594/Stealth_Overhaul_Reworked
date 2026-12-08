@@ -3,5 +3,7 @@
 -- don't want to add bind_stalker too, so this is easier ;]
 -- script is going to be removed in the next Anomaly update anyway (hopefully)
 
+STEALTH_REWORKED = true  -- Marker checked by stealth_compat.script (this file is Stealth Overhaul Reworked's own)
+
 function timer_trans() 
 end

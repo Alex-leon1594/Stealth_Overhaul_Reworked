@@ -181,7 +181,7 @@
 		<text>AlifeTactics handoff</text>
 	</string>
 	<string id="ui_mcm_stealth_noise_handoff_desc">
-		<text>When AlifeTactics is installed with its movement-noise enabled, hostile stalkers' footstep alerts are delegated to it (no double alerting). Disable to always use this mod's own noise radii.</text>
+		<text>When AlifeTactics is installed with its movement-noise enabled, hostile stalkers' footstep alerts are delegated to it (no double alerting), and the noise meter shows AlifeTactics' radius (5 m walking, crouching silent). Disable to always use this mod's own noise radii.</text>
 	</string>
 
 	<string id="ui_mcm_stealth_noise_hostile_only">
@@ -240,6 +240,13 @@
 		<text>Crouch next to a fresh corpse while facing it to hide it. Hidden corpses are never found by other stalkers.</text>
 	</string>
 
+	<string id="ui_mcm_stealth_squad_weapon_warn">
+		<text>Whole squad reacts to drawn weapons</text>
+	</string>
+	<string id="ui_mcm_stealth_squad_weapon_warn_desc">
+		<text>In vanilla only the squad leader tells you to put your weapon away. With this on, every neutral squad member near you reacts too (raises their weapon and warns you) while you hold a weapon in your hands, until you lower or holster it. Only one NPC per campfire speaks, whatever their squad; the rest raise their weapons in silence. Up close they keep aiming at you instead of turning away. Friends, squads you already talked to and lowered weapons are ignored, as in vanilla.</text>
+	</string>
+
 	<string id="ui_mcm_stealth_monster_alarm_radius">
 		<text>Monster alarm radius</text>
 	</string>
@@ -252,6 +259,42 @@
 	</string>
 	<string id="ui_mcm_stealth_monster_alarm_dur_desc">
 		<text>How long the alarm boost lasts for stalkers alarmed by a monster.</text>
+	</string>
+
+	<string id="ui_mcm_stealth_view_range">
+		<text>Normal NPC sight range</text>
+	</string>
+	<string id="ui_mcm_stealth_view_range_desc">
+		<text>Beyond this distance (metres) normal NPCs can no longer spot you: only snipers on their post and, if enabled below, NPCs carrying a weapon with a scope. NPCs already fighting you, alarmed by a squadmate or who saw you in the last minute keep their full range. "0" disables the limit (everyone sees up to 160 m).</text>
+	</string>
+	<string id="ui_mcm_stealth_long_sight_scoped">
+		<text>Scoped weapons see far</text>
+	</string>
+	<string id="ui_mcm_stealth_long_sight_scoped_desc">
+		<text>NPCs carrying a weapon with a scope (attached or built in) can spot you beyond the normal sight range, like snipers.</text>
+	</string>
+
+	<string id="ui_mcm_stealth_fog_vision">
+		<text>Fog hides you</text>
+	</string>
+	<string id="ui_mcm_stealth_fog_vision_desc">
+		<text>Weather fog slows down how fast NPCs spot anyone, the further away the stronger, following the current fog distance. In thick fog a target at 80 m is spotted at about 60% of the speed, at 120 m about 30%; on a clear day the effect is small. "0" disables it; no effect underground.</text>
+	</string>
+	<string id="ui_mcm_stealth_rank_perception">
+		<text>Experience affects perception</text>
+	</string>
+	<string id="ui_mcm_stealth_rank_perception_desc">
+		<text>Experienced NPCs notice you sooner: novice 0.85x, trainee 0.9x, experienced 0.95x, professional 1.0x, veteran 1.05x, expert 1.1x, master 1.15x, legend 1.2x.</text>
+	</string>
+
+	<string id="st_stealth_compat_replaced">
+		<text>Stealth Overhaul Reworked: another mod replaces %s. Move Stealth Overhaul Reworked to the bottom of the MO2 mod list (highest priority, it must win).</text>
+	</string>
+	<string id="st_stealth_compat_original">
+		<text>Stealth Overhaul Reworked: the original Stealth Overhaul (xcvb) is active. Disable it in MO2: this mod replaces it.</text>
+	</string>
+	<string id="st_stealth_compat_text">
+		<text>Stealth Overhaul Reworked: another mod replaces its texts (ui_st_stealth.xml), so new MCM options show raw names. Place Stealth Overhaul Reworked below translation packs in the MO2 mod list (higher priority).</text>
 	</string>
 
 	<string id="ui_mcm_stealth_squad_alert_range">

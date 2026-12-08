@@ -188,7 +188,7 @@
 		<text>Delegacion a AlifeTactics</text>
 	</string>
 	<string id="ui_mcm_stealth_noise_handoff_desc">
-		<text>Cuando AlifeTactics esta instalado con su ruido de movimiento activo, las alertas de pasos de los hostiles se delegan a el (sin doble aviso). Desactiva para usar siempre los radios de ruido propios de este mod.</text>
+		<text>Cuando AlifeTactics esta instalado con su ruido de movimiento activo, las alertas de pasos de los hostiles se delegan a el (sin doble aviso), y el medidor de ruido muestra el radio de AlifeTactics (5 m andando, agachado en silencio). Desactiva para usar siempre los radios de ruido propios de este mod.</text>
 	</string>
 	<string id="ui_mcm_stealth_noise_hostile_only">
 		<text>Solo hostiles por pasos</text>
@@ -245,6 +245,13 @@
 		<text>Agachate junto a un cadaver reciente mientras lo miras para ocultarlo. Los cadaveres ocultos nunca son descubiertos por otros stalkers.</text>
 	</string>
 
+	<string id="ui_mcm_stealth_squad_weapon_warn">
+		<text>Todo el escuadrón reacciona al arma desenfundada</text>
+	</string>
+	<string id="ui_mcm_stealth_squad_weapon_warn_desc">
+		<text>En el juego base solo el líder del escuadrón te pide que guardes el arma. Con esta opción, cualquier miembro neutral cerca de ti también reacciona (levanta el arma y te avisa) mientras lleves un arma en las manos, hasta que la bajes o la guardes. Solo habla un NPC por hoguera, sea cual sea su escuadrón; los demás levantan el arma en silencio. De cerca siguen apuntándote en vez de darse la vuelta. Como en el juego base, se ignoran los amigos, los escuadrones con los que ya hablaste y el arma bajada.</text>
+	</string>
+
 	<string id="ui_mcm_stealth_monster_alarm_radius">
 		<text>Radio de alarma de monstruos</text>
 	</string>
@@ -257,6 +264,42 @@
 	</string>
 	<string id="ui_mcm_stealth_monster_alarm_dur_desc">
 		<text>Cuanto dura el impulso de alarma que reciben los stalkers avisados por un monstruo.</text>
+	</string>
+
+	<string id="ui_mcm_stealth_view_range">
+		<text>Alcance de vista de NPC normales</text>
+	</string>
+	<string id="ui_mcm_stealth_view_range_desc">
+		<text>Más allá de esta distancia (metros) los NPC normales ya no pueden descubrirte: solo los francotiradores en su puesto y, si se activa abajo, los NPC con un arma con mira. Los NPC que ya te combaten, que un compañero alertó o que te vieron en el último minuto conservan su alcance completo. "0" desactiva el límite (todos ven hasta 160 m).</text>
+	</string>
+	<string id="ui_mcm_stealth_long_sight_scoped">
+		<text>Las armas con mira ven lejos</text>
+	</string>
+	<string id="ui_mcm_stealth_long_sight_scoped_desc">
+		<text>Los NPC con un arma con mira (montada o integrada) pueden descubrirte más allá del alcance normal, como los francotiradores.</text>
+	</string>
+
+	<string id="ui_mcm_stealth_fog_vision">
+		<text>La niebla te oculta</text>
+	</string>
+	<string id="ui_mcm_stealth_fog_vision_desc">
+		<text>La niebla del clima hace que los NPC tarden más en descubrir a cualquiera, más cuanto más lejos, según la distancia de niebla actual. Con niebla densa, a 80 m te descubren a un 60 % de la velocidad y a 120 m a un 30 %; en un día despejado el efecto es pequeño. "0" lo desactiva; bajo tierra no tiene efecto.</text>
+	</string>
+	<string id="ui_mcm_stealth_rank_perception">
+		<text>La experiencia afecta a la percepción</text>
+	</string>
+	<string id="ui_mcm_stealth_rank_perception_desc">
+		<text>Los NPC con más experiencia te descubren antes: novato 0,85x, aprendiz 0,9x, experimentado 0,95x, profesional 1,0x, veterano 1,05x, experto 1,1x, maestro 1,15x, leyenda 1,2x.</text>
+	</string>
+
+	<string id="st_stealth_compat_replaced">
+		<text>Stealth Overhaul Reworked: otro mod sustituye %s. Baja Stealth Overhaul Reworked al final de la lista de mods de MO2 (máxima prioridad: debe ganar).</text>
+	</string>
+	<string id="st_stealth_compat_original">
+		<text>Stealth Overhaul Reworked: el Stealth Overhaul original (xcvb) está activo. Desactívalo en MO2: este mod lo sustituye.</text>
+	</string>
+	<string id="st_stealth_compat_text">
+		<text>Stealth Overhaul Reworked: otro mod sustituye sus textos (ui_st_stealth.xml) y las opciones nuevas de MCM aparecen sin traducir. Pon Stealth Overhaul Reworked por debajo de los paquetes de traducción en la lista de MO2 (más prioridad).</text>
 	</string>
 
 	<string id="ui_mcm_stealth_squad_alert_range">

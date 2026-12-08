@@ -7,6 +7,8 @@
 
 -- luminocity rewritten from scratch by Andruxa
 
+STEALTH_REWORKED = true  -- Marker checked by stealth_compat.script (this file is Stealth Overhaul Reworked's own)
+
 local jacket_t = {       -- Detection multiplier per outfit "kind"
 	["o_medium"] = 2,     -- Medium armour: 2x
 	["o_sci"] = 2,        -- Science suit: 2x
@@ -59,6 +61,10 @@ local cfg = {
 	npc_nvg = true,
 	squad_alert_range = 200,
 	squad_alert_dur = 3000,
+	view_range = 80,
+	long_sight_scoped = true,
+	fog_vision = 1,
+	rank_perception = true,
 	debugx = false,
 }
 function update_mcm_cache()
@@ -80,6 +86,10 @@ function update_mcm_cache()
 	cfg.npc_nvg = stealth_mcm.get_config("npc_nvg")
 	cfg.squad_alert_range = stealth_mcm.get_config("squad_alert_range") or 200
 	cfg.squad_alert_dur = stealth_mcm.get_config("squad_alert_dur") or 3000
+	cfg.view_range = tonumber((stealth_mcm.get_config("view_range"))) or 80
+	cfg.long_sight_scoped = stealth_mcm.get_config("long_sight_scoped") ~= false
+	cfg.fog_vision = tonumber((stealth_mcm.get_config("fog_vision"))) or 1
+	cfg.rank_perception = stealth_mcm.get_config("rank_perception") ~= false
 	cfg.debugx = stealth_mcm.get_config("debugx")
 end
 
@@ -136,14 +146,13 @@ local is_hostile_to_actor = stealth_util.is_hostile_to_actor  -- Shared hostilit
 
 local VISION_MEMORY_RESET = 60000  -- A sighting older than this counts as a new "first sighting" (squad alarm again)
 
-local community_mult = {  -- Perception multiplier per faction
+local community_mult = {  -- Perception multiplier per faction (keys are Anomaly community ids)
 	["army"]		= 1.3,   -- Army: sharpest eyes
-	["military"]	= 1.3,
-	["mercenary"]	= 1.2,
+	["killer"]		= 1.2,   -- Mercenaries (was keyed "mercenary", which never matched)
 	["monolith"]	= 1.2,
 	["greh"]		= 1.2,
 	["dolg"]		= 1.1,
-	["svoboda"]		= 1.1,
+	["freedom"]		= 1.1,   -- Was keyed "svoboda", which never matched
 	["stalker"]		= 1.0,   -- Neutral baseline
 	["bandit"]		= 0.95,
 	["renegade"]	= 0.9,
@@ -160,15 +169,17 @@ local COST_SAMPLE_EVERY = 64  -- Measure the hook cost on 1 call out of N (profi
 -- ===================== detection rate normalization =====================
 -- The engine calls get_visible_value once per NPC vision update and adds the result to the NPC's
 -- meter. The interval between updates (time_delta) depends on frame rate, NPC count and distance,
--- so a fixed per-call step made detection faster or slower with performance. Vanilla multiplies
--- by time_delta/time_quant; this formula was balanced without it. RATE_REF is the average ratio
--- measured in game (v5.23 telemetry: 2.34/2.64/3.46 min/avg/max at 58 fps), so at that rate the
+-- so a fixed per-call step made detection faster or slower with performance. The step is scaled by
+-- time_delta alone: time_quant is a per-species setting (0.0005..0.014 s in the configs) that this
+-- formula deliberately ignores, and dividing by it gave monsters (time_delta/time_quant ~91) the
+-- maximum factor, doubling their detection speed (v5.24). RATE_REF_DT is the average stalker
+-- update interval measured in game (v5.23 telemetry: 0.132 s at 57 fps), so at that rate the
 -- balance is unchanged and every other rate is scaled to the same detection speed per second.
 -- The clamp keeps a hitch (huge time_delta) from filling a meter in a single call.
-local RATE_REF, RATE_MIN, RATE_MAX = 2.6, 0.5, 2.0
-local function rate_factor(time_delta, time_quant)
-	if not (time_delta and time_quant) or time_quant <= 0 or time_delta <= 0 then return 1 end
-	local f = (time_delta / time_quant) / RATE_REF
+local RATE_REF_DT, RATE_MIN, RATE_MAX = 0.13, 0.5, 2.0
+local function rate_factor(time_delta)
+	if not time_delta or time_delta <= 0 then return 1 end
+	local f = time_delta / RATE_REF_DT
 	if f < RATE_MIN then return RATE_MIN elseif f > RATE_MAX then return RATE_MAX end
 	return f
 end
@@ -206,6 +217,104 @@ local function vision_stats(secs)
 	end
 	reset_telem()
 	return table.concat(parts, " | ")
+end
+
+--============ sight range: who can spot the player from afar ============
+-- The engine gives every stalker the same view range (eye_range 160 m, mod_system_stalker_stealth.ltx).
+-- Spotting the player beyond `view_range` (MCM, default 80 m) is reserved for long-sight NPCs:
+-- snipers on their post (camper scheme with sniper = true) and, optionally, anyone carrying a
+-- weapon with a scope. Normal NPCs fade out over the last 15% of the range. NPCs already engaged
+-- with the player (fighting him, alarmed by a squadmate, or who saw him in the last minute)
+-- keep the full range: the limit is about the first sighting, not about losing track of him.
+local SIGHT_FADE = 0.15          -- Fraction of view_range over which normal NPCs fade out
+local SIGHT_CACHE_MS = 3000      -- Re-check an NPC's weapon/post at most this often
+local sight_cache = {}           -- npc id -> {expiry ms, kind or false}
+
+local function long_sight_kind(npc, tg)
+	-- "sniper", "scope" or false (cached; the active weapon and scheme change rarely)
+	local id = npc:id()
+	local c = sight_cache[id]
+	if c and c[1] > tg then return c[2] end
+	local ok, kind = pcall(function()
+		local st = db.storage[id]
+		if st and st.active_scheme == "camper" and st.camper and st.camper.sniper == true then
+			return "sniper"
+		end
+		if cfg.long_sight_scoped then
+			local w = npc:active_item()
+			if not (w and IsWeapon(w)) then w = npc:best_weapon() end
+			if w and IsWeapon(w) and w:weapon_is_scope() then return "scope" end
+		end
+		return false
+	end)
+	kind = ok and kind or false
+	sight_cache[id] = {tg + SIGHT_CACHE_MS, kind}
+	return kind
+end
+
+local function sight_range_mult(npc, npc_id, object_distance, engaged, tg)
+	-- Detection multiplier from the sight-range rule (1 = no limit applies)
+	local limit = cfg.view_range
+	if not limit or limit <= 0 then return 1, nil end                    -- Option off
+	local fade_start = limit * (1 - SIGHT_FADE)
+	if object_distance <= fade_start then return 1, nil end              -- Inside everyone's range: no lookup needed
+	if engaged then return 1, "engaged" end
+	local kind = long_sight_kind(npc, tg)
+	if kind then return 1, kind end
+	if object_distance >= limit then return 0, "normal" end
+	return (limit - object_distance) / (limit - fade_start), "normal"
+end
+
+--============ fog: what the renderer hides, the NPC cannot see ============
+-- The engine shrinks a stalker's view range only by 1/(1 + 0.25 * fog_density): with GAMMA's
+-- weathers (density ~1 in every preset) that is a constant 20%, the same on a clear day as in
+-- thick fog. What changes between presets is fog_distance (where the fog becomes opaque):
+-- ~150-250 m in fog, 300-500 m in rain, 600-900 m on clear days. The multiplier follows it:
+-- 1 - strength * (d / fog_distance)^1.5, read from the live (blended) weather every second.
+-- In thick fog (150 m) a target at 40 m keeps 86%, at 80 m 61%, at 120 m 28%; on a clear day
+-- (700 m) 96% at 80 m. Underground there is no weather fog.
+local FOG_REFRESH_MS = 1000
+local fog_far = nil             -- Current fog_distance (m), nil = unknown / no weather API
+local fog_read_at = -FOG_REFRESH_MS
+
+local function current_fog_distance(tg)
+	if tg - fog_read_at < FOG_REFRESH_MS then return fog_far end
+	fog_read_at = tg
+	fog_far = nil
+	if level_weathers and level_weathers.bLevelUnderground then return nil end
+	if weather and weather.get_value_numric then
+		local ok, v = pcall(weather.get_value_numric, "fog_distance")
+		if ok and type(v) == "number" and v > 1 then fog_far = v end
+	end
+	return fog_far
+end
+
+local function fog_mult(object_distance, tg)
+	local strength = cfg.fog_vision
+	if not strength or strength <= 0 then return 1 end
+	local far = current_fog_distance(tg)
+	if not far then return 1 end
+	local x = object_distance / far
+	if x >= 1 then return math.max(0, 1 - strength) end
+	return 1 - strength * x ^ 1.5
+end
+
+--============ experience: veterans notice more than rookies ============
+local rank_mult_t = {
+	novice = 0.85, trainee = 0.9, experienced = 0.95, professional = 1.0,
+	veteran = 1.05, expert = 1.1, master = 1.15, legend = 1.2,
+}
+local RANK_CACHE_MS = 10000
+local rank_cache = {}           -- npc id -> {expiry ms, multiplier, rank name}
+
+local function rank_mult(npc, npc_id, tg)
+	if not cfg.rank_perception then return 1, nil end
+	local c = rank_cache[npc_id]
+	if c and c[1] > tg then return c[2], c[3] end
+	local name = ranks and ranks.get_obj_rank_name and ranks.get_obj_rank_name(npc) or nil
+	local m = name and rank_mult_t[name] or 1
+	rank_cache[npc_id] = {tg + RANK_CACHE_MS, m, name}
+	return m, name
 end
 
 local function evaluate_visible(npc,who,time_delta,time_quant,luminocity,velocity_factor,velocity,distance,object_distance,always_visible_distance)
@@ -278,7 +387,10 @@ local function evaluate_visible(npc,who,time_delta,time_quant,luminocity,velocit
 	luminocity = is_r1 and luminocity or luminocity_flash_r2  -- Use the flash-corrected value (r2 only)
 
 --======== camo/weight ====================
-	local camo_checks = get_camo_k > 0 and velocity == 0 and object_distance >= 30 and (not g_flag or surface)  -- Cammo applies only when standing still, far away, on a matching surface
+	-- Camo, carried weight, outfit, stance and the player's gunshots describe the PLAYER: they only
+	-- apply when the player is the one being looked at. The hook also runs for every NPC/monster
+	-- pair, and applying them there made NPC fights depend on the player's crouch or armour.
+	local camo_checks = who_is_actor and get_camo_k > 0 and velocity == 0 and object_distance >= 30 and (not g_flag or surface)  -- Cammo applies only when standing still, far away, on a matching surface
 	local camo_dist = 1 - object_distance * 0.01     -- Camo effectiveness fades with distance
 	local camo_tot = get_camo_k / 20 * camo_dist     -- Normalize the camo coefficient
 	camo_tot = clamp(camo_tot, 0.02, 1.0)            -- Keep it in a sane range
@@ -286,16 +398,16 @@ local function evaluate_visible(npc,who,time_delta,time_quant,luminocity,velocit
 	if is_night and get_camo_k > 0 then camo_tot = camo_tot * 1.3 end  -- Camo works better at night
 	local camo_x = camo_checks and camo_tot or 1     -- Final camo multiplier (1 = no camo bonus)
 
-	local w = (db.actor and db.actor.get_total_weight and db.actor:get_total_weight()) or 0  -- Actor's carried weight in kg
+	local w = who_is_actor and db.actor and db.actor.get_total_weight and db.actor:get_total_weight() or 0  -- Actor's carried weight in kg
 	local wei = math.exp(w/100)                      -- Exponential weight factor (heavy = loud/bulky)
 	local odw = 1.1 - 0.02 * object_distance         -- Weight visibility drops with distance
 	local obj_dist_w = odw > 0.01 and odw or 0.01    -- Clamp the distance weight factor
 
 --====== crouch/danger_mult/scheme_mult ===========
-	local cr = IsMoveState('mcCrouch')               -- Actor is crouched
-	local acc = IsMoveState('mcAccel')               -- Actor is moving fast
-	local crouch = (cr and (not acc)) and (cfg.crouch) or 1  -- Crouched standing still: reduced detection
-	crouch = (cr and acc) and (cfg.low_crouch) or crouch  -- Crouch + movement: even lower
+	local cr = who_is_actor and IsMoveState('mcCrouch')  -- Actor is crouched
+	local acc = cr and IsMoveState('mcAccel')        -- Crouch + accel key = low crouch
+	local crouch = (cr and (not acc)) and (cfg.crouch) or 1  -- Crouched: reduced detection
+	crouch = (cr and acc) and (cfg.low_crouch) or crouch  -- Low crouch: even lower
 
 	local is_mutant = npc_alive and npc_is_monster   -- The NPC is a mutant
 	local is_stalker = npc_alive and npc_is_stalker  -- The NPC is a stalker
@@ -312,13 +424,12 @@ local function evaluate_visible(npc,who,time_delta,time_quant,luminocity,velocit
 	if npc_alive then
 		local st = db.storage[npc:id()]              -- NPC's storage entry
 		if st then
-			local as = st.active_scheme              -- Current AI scheme name
-			if (as == "guard" or as == "sniper") then
-				scheme_mult = 0.5                    -- Guards/snipers on watch are less perceptive
-			elseif (as == "search" or as == "threat_danger") then
-				scheme_mult = 1.5                    -- Searching/alarmed NPCs are more perceptive
-			elseif (as == "raid") then
-				scheme_mult = 1.25                   -- Raiding NPCs slightly more perceptive
+			-- A sniper on his post (camper scheme, sniper = true) watches the distance: 1.3x.
+			-- (The old names guard/sniper/search/threat_danger/raid are not schemes in Anomaly
+			-- and never matched; alerted NPCs already see better through the engine's
+			-- stalker_vision_danger section.)
+			if st.active_scheme == "camper" and st.camper and st.camper.sniper == true then
+				scheme_mult = 1.3
 			end
 		end
 	end
@@ -327,6 +438,13 @@ local function evaluate_visible(npc,who,time_delta,time_quant,luminocity,velocit
 	if is_stalker and cfg.community then
 		comm_mult = community_mult[character_community(npc)] or 1  -- Look up the NPC's faction (default 1)
 	end
+
+	local exp_mult, exp_name = 1, nil                -- Experience (rank) perception multiplier
+	if is_stalker then
+		exp_mult, exp_name = rank_mult(npc, npc_id, time_global())
+	end
+
+	local fog = is_stalker and fog_mult(object_distance, time_global()) or 1  -- Weather fog between the eyes and the target
 
 	local nervous_squad_mult = 1                     -- "Nervous squad" perception multiplier
 	if is_stalker and next(nervous_squads) then  -- Only when some squad is on edge
@@ -339,6 +457,7 @@ local function evaluate_visible(npc,who,time_delta,time_quant,luminocity,velocit
 --============ memory ====================
 	local tg = time_global()                         -- Current engine time in ms
 	local memory_factor = 0                          -- How strongly "last known position" memory contributes
+	local recent_sighting = false                    -- This NPC saw "who" in the last VISION_MEMORY_RESET ms
 	local spotted_now = false                        -- A hostile stalker saw the actor for the first time this call
 	local mcm_memory = cfg.memory  -- Memory strength from MCM
 
@@ -347,6 +466,7 @@ local function evaluate_visible(npc,who,time_delta,time_quant,luminocity,velocit
 		local nid = npc_id
 		local inner = vision_memory[nid]
 		local vis_memory_t = inner and inner[wid] or nil  -- Timestamp of the last recorded sighting (nil = never)
+		recent_sighting = vis_memory_t ~= nil and (tg - vis_memory_t) < VISION_MEMORY_RESET
 		if see and vis_memory_t and (tg - vis_memory_t) < VISION_MEMORY_RESET then
 			inner[wid] = tg                          -- Still in contact: refresh the sighting time
 		elseif (see) then
@@ -377,9 +497,12 @@ local function evaluate_visible(npc,who,time_delta,time_quant,luminocity,velocit
 					end
 				end
 			end
-		elseif (not (see)) and (vis_memory_t) then
-			-- NPC has seen the actor before but lost sight -> they remember, contributing to detection
-			local mem_time = (tg - npc:memory_time(who)) * 0.001  -- Seconds since the last sighting
+		elseif (not (see)) and vis_memory_t and (tg - vis_memory_t) < VISION_MEMORY_RESET then
+			-- NPC has seen the actor before but lost sight -> they remember, contributing to detection.
+			-- Counted from the last SIGHTING: npc:memory_time() also moves on every sound and hit the
+			-- NPC registers, so hearing a footstep minutes after a first contact made the NPC
+			-- re-detect the player instantly, ignoring darkness, crouch and distance.
+			local mem_time = (tg - vis_memory_t) * 0.001  -- Seconds since the last sighting
 			if mem_time < 0.1 then mem_time = 0.1 end             -- Same-tick loss of sight: avoid 1/0 = inf
 			local mem_time_factor =  7.5 * (1 / mem_time)^2.5     -- Memory fades on a steep ease-out curve: strong right after contact, negligible after ~15-20 s (was ^2 before -> lingered for a minute)
 			local vis_threshold = npc:visibility_threshold()      -- Their threshold scales the memory contribution
@@ -430,6 +553,17 @@ local function evaluate_visible(npc,who,time_delta,time_quant,luminocity,velocit
 
 	local alarm = npc_alive and alarm_boost[npc_id] and alarm_boost[npc_id] > tg and 1.6 or 1  -- Alarmed NPC detects 1.6x faster while boosted
 
+	-- Sight range: beyond view_range only snipers / scoped weapons (or engaged NPCs) can spot the player
+	local sight_mult, sight_kind = 1, nil
+	if who_is_actor and is_stalker then
+		local engaged = recent_sighting or alarm > 1
+		if not engaged and object_distance > cfg.view_range * (1 - SIGHT_FADE) then
+			local be = npc:best_enemy()
+			engaged = be ~= nil and be:id() == AC_ID
+		end
+		sight_mult, sight_kind = sight_range_mult(npc, npc_id, object_distance, engaged, tg)
+	end
+
 	-- Proximity awareness: at point-blank range (< 6 m), detection increases sharply
 	local prox_boost = 1
 	if object_distance < 6 then
@@ -437,15 +571,15 @@ local function evaluate_visible(npc,who,time_delta,time_quant,luminocity,velocit
 	end
 	
 --============== total =============================
-	local shot_mult = pewpewmult + (muzzle_t[wid] or 0)  -- Boost from the actor's shot / NPC muzzle flashes
+	local shot_mult = (who_is_actor and pewpewmult or 0) + (muzzle_t[wid] or 0)  -- The player's own shot / the seen NPC's muzzle flash
 	local eq_dist = math.max(0, ((distance - object_distance / 1.15) / distance) * (cfg.distance or 1))  -- Distance factor (close = high), MCM scaled
 	local lum_dist = math.max(0, (distance - object_distance / 1.35) / distance)  -- Pure light-distance falloff
 	local Velocity = (1 + velocity_factor * velocity) * (cfg.velocity or 1)  -- Movement visibility, MCM scaled
-	local wnj = wei * jacketmult * obj_dist_w * (cfg.weight or 1)  -- Combined weight/outfit factor
+	local wnj = who_is_actor and wei * jacketmult * obj_dist_w * (cfg.weight or 1) or 1  -- Combined weight/outfit factor (player only)
 	local weight = wnj > 1 and wnj or 1               -- Minimum 1 (no weight penalty for light loads)
 	local Luminocity = (40 * luminocity * lum_dist + shot_mult) * (cfg.luminocity or 1)  -- Final light + gunshot term, MCM scaled
-	local step_incr = math.max(0, Luminocity * Velocity * eq_dist * weight * crouch * danger_mult * camo_x * scheme_mult * comm_mult * nervous_squad_mult * adapt * glare * npc_nvg_mult * alarm * prox_boost + memory_factor + actor_marked)  -- FINAL visibility increment for this engine call
-	local rate = rate_factor(time_delta, time_quant)  -- Same detection speed per second at any update rate
+	local step_incr = math.max(0, Luminocity * Velocity * eq_dist * weight * crouch * danger_mult * camo_x * scheme_mult * comm_mult * nervous_squad_mult * adapt * glare * npc_nvg_mult * alarm * prox_boost * sight_mult * exp_mult * fog + memory_factor + actor_marked)  -- FINAL visibility increment for this engine call
+	local rate = rate_factor(time_delta)  -- Same detection speed per second at any update rate
 	step_incr = step_incr * rate
 --===============================================
 
@@ -505,11 +639,12 @@ local function evaluate_visible(npc,who,time_delta,time_quant,luminocity,velocit
 			stealth_log.sample("spot_dist_m", object_distance)
 			stealth_log.sample("spot_time_s", started and (tg - started) / 1000 or 0)
 			stealth_log.log(string.format(
-				"Player spotted by %s (ID %d, %s, %s) at %.1f m after %s | light %.2f, velocity %.2f, dist %.2f, weight %.2f, crouch %.2f, camo %.2f, scheme %.2f, faction %.2f, alarm %.1f, prox %.2f, memory %.1f, rate %.2f | step %.2f/threshold %.0f",
+				"Player spotted by %s (ID %d, %s, %s) at %.1f m after %s | light %.2f, velocity %.2f, dist %.2f, weight %.2f, crouch %.2f, camo %.2f, scheme %.2f, faction %.2f, rank %s %.2f, fog %.2f, alarm %.1f, prox %.2f, sight %s, memory %.1f, rate %.2f | step %.2f/threshold %.0f",
 				npc:character_name() or npc:name(), nid, character_community(npc) or "unknown",
 				(ranks and ranks.get_obj_rank_name and ranks.get_obj_rank_name(npc)) or "unknown", object_distance,
 				(started and started < tg) and string.format("%.1f s of rising meter", (tg - started) / 1000) or "no build-up (instant)",
-				Luminocity, Velocity, eq_dist, weight, crouch, camo_x, scheme_mult, comm_mult, alarm, prox_boost, memory_factor, rate, step_incr, thr), "VISION")
+				Luminocity, Velocity, eq_dist, weight, crouch, camo_x, scheme_mult, comm_mult, exp_name or "?", exp_mult, fog, alarm, prox_boost,
+				sight_kind and string.format("%s %.2f", sight_kind, sight_mult) or "in range", memory_factor, rate, step_incr, thr), "VISION")
 			det_start[nid] = nil
 		end
 	end
@@ -552,7 +687,7 @@ local function evaluate_visible(npc,who,time_delta,time_quant,luminocity,velocit
 			printf("6.f) jacketmult --------- %s", jacketmult)
 			printf("7. memory ------------- %s", memory_factor)
 			printf("8. Step incr --- %s", step_incr)
-			printf("9. time_delta/time_quant --- %s / %s (rate factor %s, reference ratio %s)", time_delta, time_quant, rate, RATE_REF)
+			printf("9. time_delta/time_quant --- %s / %s (rate factor %s, reference interval %s s)", time_delta, time_quant, rate, RATE_REF_DT)
 			actor_menu.set_msg(1, strformat("Threshold: %s/%s || (Lumin: %s | Veloc: %s | Dist: %s | Weight: %s | Memory: %s || Total per update: %s)", r(summ,2), obj:visibility_threshold(), r(Luminocity,2), r(Velocity,2), r(eq_dist,2), r(weight,2), r(memory_factor,2), r(step_incr,2) ))  -- One-line summary in the actor menu
 		end
 
@@ -641,6 +776,14 @@ local function purge_stale_memory(tg)
 		if exp_t < tg or not (level and level.object_by_id(id)) then
 			alarm_boost[id] = nil
 		end
+	end
+
+	-- Prune expired sight-range and rank lookups (re-checked on demand)
+	for id, c in pairs(sight_cache) do
+		if c[1] < tg then sight_cache[id] = nil end
+	end
+	for id, c in pairs(rank_cache) do
+		if c[1] < tg then rank_cache[id] = nil end
 	end
 
 	-- Prune muzzle flashes for destroyed NPCs

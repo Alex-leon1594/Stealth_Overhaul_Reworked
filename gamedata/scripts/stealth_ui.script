@@ -2,19 +2,21 @@
 -- by xcvb / Reworked
 --
 -- Runs every 100 ms (actor_on_update) and publishes what the HUD (stealth_hud.script) draws:
---   threats[id]      = {meter 0..1, seen, combat, alert, dist}  for every relevant hostile stalker
+--   threats[id]      = {meter 0..1, seen, combat, alert, dist}  for every relevant hostile stalker or monster
 --   status           = 0 hidden, 1 suspicious, 2 searching, 3 compromised (with hysteresis)
---   nearest_hostile  = distance (m) to the closest hostile stalker, or nil
+--   nearest_hostile  = distance (m) to the closest hostile stalker or monster, or nil
 -- It also keeps the per-NPC detection meters decaying when the engine stops evaluating
 -- an NPC, and raises the monster alarm when a monster spots the actor.
+
+STEALTH_REWORKED = true  -- Marker checked by stealth_compat.script (this file is Stealth Overhaul Reworked's own)
 
 STATUS_HIDDEN, STATUS_SUSPICIOUS, STATUS_SEARCHING, STATUS_COMPROMISED = 0, 1, 2, 3
 
 threats = {}           -- id -> threat entry (read by stealth_hud)
 status = STATUS_HIDDEN -- Global stealth status (read by stealth_hud)
-nearest_hostile = nil  -- Distance in metres to the closest hostile stalker (nil = none within range)
+nearest_hostile = nil  -- Distance in metres to the closest hostile (nil = none within range)
 
-local THREAT_RANGE_SQR = 150 * 150  -- Hostile stalkers further than this are ignored by the HUD
+local THREAT_RANGE_SQR = 150 * 150  -- Hostiles further than this are ignored by the HUD
 local SUSPICIOUS_MIN = 0.12         -- Meter fraction that turns the status to "suspicious"
 local HOLD_COMPROMISED = 2500       -- ms the "compromised" status is held after the last trigger
 local HOLD_SEARCHING = 1500         -- ms the "searching" status is held after the last trigger
@@ -40,8 +42,24 @@ local is_hostile_to_actor = stealth_util.is_hostile_to_actor
 local STATUS_NAMES = {[0] = "hidden", "suspicious", "searching", "compromised"}
 
 local function is_relevant_hostile(obj, actor_id)
-	return IsStalker(obj) and obj:id() ~= actor_id and is_hostile_to_actor(obj)
+	-- Monsters fill the same detection meter (the vision hook tracks every hostile observer),
+	-- so they get threat indicators too. Peaceful roles only exist for stalkers.
+	if obj:id() == actor_id or not is_hostile_to_actor(obj) then return false end
+	if IsMonster(obj) then return true end
+	return IsStalker(obj)
 		and not (xr_combat_ignore and xr_combat_ignore.is_peaceful_npc and xr_combat_ignore.is_peaceful_npc(obj))
+end
+
+local function monster_alarm(obj, id, sees, radius, dur)
+	-- A monster that just spotted the actor alerts the hostile stalkers around it
+	if sees and not monster_seen[id] then
+		monster_seen[id] = true
+		if radius > 0 then
+			stealth_noise.alarm_nearby(obj, radius, dur)
+		end
+	elseif not sees then
+		monster_seen[id] = nil
+	end
 end
 
 local function decay_meter(id, tg)
@@ -92,10 +110,14 @@ function stealth_ui_update()
 			monster_seen[id], seen_by[id] = nil, nil
 		elseif is_relevant_hostile(obj, actor_id) then
 			decay_meter(id, tg)
+			local monster = IsMonster(obj)
 			local d2 = obj:position():distance_to_sqr(ap)
 			if d2 < THREAT_RANGE_SQR then
 				if not nearest_d2 or d2 < nearest_d2 then nearest_d2 = d2 end
-				if see_pass then seen_by[id] = obj:see(actor) or nil end
+				if see_pass then
+					seen_by[id] = obj:see(actor) or nil
+					if monster then monster_alarm(obj, id, seen_by[id] == true, monster_radius, monster_dur) end
+				end
 				local seen = seen_by[id] == true
 				local enemy = obj:best_enemy()
 				local combat = enemy ~= nil and enemy:id() == actor_id
@@ -113,17 +135,10 @@ function stealth_ui_update()
 				end
 			else
 				seen_by[id] = nil
+				if monster and see_pass then monster_alarm(obj, id, obj:see(actor), monster_radius, monster_dur) end
 			end
 		elseif IsMonster(obj) and see_pass then
-			local sees = obj:see(actor)
-			if sees and not monster_seen[id] then
-				monster_seen[id] = true
-				if monster_radius > 0 then
-					stealth_noise.alarm_nearby(obj, monster_radius, monster_dur)  -- Alert nearby NPCs
-				end
-			elseif not sees then
-				monster_seen[id] = nil
-			end
+			monster_alarm(obj, id, obj:see(actor), monster_radius, monster_dur)  -- Non-hostile monster: alarm only
 		end
 	end
 

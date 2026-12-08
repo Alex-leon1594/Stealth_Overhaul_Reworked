@@ -3,6 +3,8 @@
 --
 -- If you don't use MCM, change your defaults from here.
 
+STEALTH_REWORKED = true  -- Marker checked by stealth_compat.script (this file is Stealth Overhaul Reworked's own)
+
 local defaults = {          -- Fallback values used when MCM is not installed
 	["memory"] = 1,         -- How fast NPCs forget the actor after losing sight
 	["luminocity"] = 1,     -- Overall effect of light/darkness on detection
@@ -11,6 +13,10 @@ local defaults = {          -- Fallback values used when MCM is not installed
 	["weight"] = 1,         -- Effect of carried weight on detection
 	["crouch"] = 0.4,       -- Detection multiplier while crouched
 	["low_crouch"] = 0.25,  -- Detection multiplier while crouched + moving slowly
+	["view_range"] = 80,    -- Metres: beyond this only snipers / scoped weapons can spot you (0 = off)
+	["long_sight_scoped"] = true,  -- NPCs carrying a scoped weapon count as long-sight (like snipers)
+	["fog_vision"] = 1,     -- Strength of weather fog on NPC vision (0 = off)
+	["rank_perception"] = true,  -- Experienced NPCs notice you sooner (novice 0.85x ... legend 1.2x)
 	["icon"] = true,        -- Show the stealth panel (status, visibility and noise meters)
 	["hud_indicators"] = true,  -- Directional threat indicators around the crosshair
 	["hud_scale"] = 1,      -- HUD size multiplier
@@ -38,6 +44,7 @@ local defaults = {          -- Fallback values used when MCM is not installed
 	["npc_nvg"] = true,     -- NPCs with active NVGs see better at night
 	["takedown"] = true,    -- Enable silent knife takedowns
 	["hide_corpse"] = true, -- Enable corpse hiding
+	["squad_weapon_warn"] = true,   -- Whole neutral squads (not only the leader) tell you to put your weapon away
 	["monster_alarm_radius"] = 150,  -- Radius in metres: monsters that spot you alert nearby stalkers (0 = disabled)
 	["monster_alarm_dur"] = 4000,    -- Duration (ms) of the monster alarm boost
 	["squad_alert_range"] = 200,     -- Radius in metres: squadmates of a spotting NPC get an alert boost (0 = disabled)
@@ -74,6 +81,10 @@ function on_mcm_load()
 			{id = "weight", type = "track", val = 2, min=0.1,max=3,step=0.1, def = 1},           -- Slider: weight effect
 			{id = "crouch", type = "track", val = 2, min=0.05,max=1,step=0.05, def = 0.4},       -- Slider: crouch multiplier
 			{id = "low_crouch", type = "track", val = 2, min=0.05,max=1,step=0.05, def = 0.25},  -- Slider: crouch + slow movement
+			{id = "view_range", type = "track", val = 2, min=0,max=160,step=5, def = 80},        -- Slider: normal NPC sight range (0 = off)
+			{id = "long_sight_scoped", type = "check", val = 1, def = true},                     -- Checkbox: scoped weapons see far
+			{id = "fog_vision", type = "track", val = 2, min=0,max=1,step=0.1, def = 1},         -- Slider: fog strength on NPC vision (0 = off)
+			{id = "rank_perception", type = "check", val = 1, def = true},                       -- Checkbox: rank-based perception
 			{id = "icon", type = "check", val = 1, def = true},                                  -- Checkbox: stealth panel
 			{id = "hud_indicators", type = "check", val = 1, def = true},                        -- Checkbox: threat indicators
 			{id = "hud_scale", type = "track", val = 2, min=0.6,max=1.6,step=0.05, def = 1},     -- Slider: HUD size
@@ -104,6 +115,7 @@ function on_mcm_load()
 			{id = "npc_nvg", type = "check", val = 1, def = true},                              -- Checkbox: NPC NVG system
 			{id = "takedown", type = "check", val = 1, def = true},                             -- Checkbox: silent takedowns
 			{id = "hide_corpse", type = "check", val = 1, def = true},                          -- Checkbox: corpse hiding
+			{id = "squad_weapon_warn", type = "check", val = 1, def = true},                    -- Checkbox: whole squad reacts to a drawn weapon
 			{id= "divider_d", type = "line" },
 			{id = "monster_alarm_radius", type = "track", val = 2, min=0,max=300,step=5, def = 150},  -- Slider: monster alarm radius (0 = off)
 			{id = "monster_alarm_dur", type = "track", val = 2, min=0,max=10000,step=500, def = 4000},  -- Slider: monster alarm duration

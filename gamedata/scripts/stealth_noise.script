@@ -8,6 +8,8 @@
 --  * Make nearby NPCs investigate (threat_danger state) when noise reaches them
 --  * Provide alarm_nearby() / noise_at() helpers used by other modules
 
+STEALTH_REWORKED = true  -- Marker checked by stealth_compat.script (this file is Stealth Overhaul Reworked's own)
+
 online_npcs = {}        -- Global registry: game object id -> true for every alive stalker/monster in range
 current_radius = 0      -- Global: the actor's current noise radius in metres (read by the HUD bar)
 last_step = 0           -- Global: time_global() of the actor's last footstep (HUD noise pulse)
@@ -56,6 +58,7 @@ local surface_mult = {  -- Noise multiplier per surface material underfoot
 }
 
 local current_surface_mult = 1  -- Active surface multiplier (updated on each footstep)
+local last_material = nil       -- Material name of the last footstep (AlifeTactics mirror)
 
 local last_update = 0     -- Timestamp (ms) of the last noise update (throttling)
 local last_refresh = 0    -- Timestamp (ms) of the last full registry refresh
@@ -247,6 +250,7 @@ local function on_footstep(mat)
 	-- Called on each actor footstep with the material name underfoot:
 	-- update the surface multiplier used by compute_radius()
 	last_step = time_global()                          -- HUD: pulse the noise meter
+	last_material = type(mat) == "string" and mat or nil
 	if not mat or type(mat) ~= "string" then
 		current_surface_mult = 1                       -- Unknown surface -> neutral
 		return
@@ -370,13 +374,64 @@ local function at_noise_handoff()
 	-- AlifeTactics compatibility: when AT is installed and its movement-noise
 	-- system is enabled, hostile stalkers' footstep alerting is delegated to AT
 	-- (its own radii and set_script_danger), avoiding double danger stamping.
-	-- Our system keeps the HUD bar, item-drop noise, monster alarms and
-	-- neutral-NPC investigation (hostiles only are skipped). Disable via the
-	-- MCM `noise_handoff` option.
+	-- Our system keeps the HUD bar (showing AT's radius, see at_step_radius),
+	-- item-drop noise and monster alarms. Disable via the MCM `noise_handoff` option.
 	if not stealth_mcm.get_config("noise_handoff") then return false end
 	if not at_mcm then return false end
 	local ok, v = pcall(function() return at_mcm.get_config("danger_move_noise") end)
 	return ok and v ~= false
+end
+
+-- ============ AlifeTactics footstep model (HUD mirror) ============
+-- With the handoff active AT alone alerts hostiles, with its own radius: 5 m per step on neutral
+-- ground, crouch silent, sprint x1.6, material and rain factors, its MCM multiplier and a hearing
+-- scale from the installed stalker sound config (at_sound.script). The HUD noise meter and the
+-- "they can hear you" marker show that radius instead of this mod's own (up to 4x larger), so
+-- they match what AT actually does. Values are read from AT's own config, defaults as in AT 1.3.0.
+local at_model = nil
+
+local function load_at_model()
+	local m = {base = 5, crouch = 0, sprint = 1.6, rain = 0.4, hear_min = 0.25, hear_max = 2.0,
+		mats = {metal = 1.25, wood = 1.15, water = 1.35, grass = 0.7, dirt = 0.8, earth = 0.8, sand = 0.8}}
+	local ok, ini = pcall(ini_file, "alifetactics\\at_sound_config.ltx")
+	if ok and ini and ini.r_float_ex then
+		local function num(k, d) local v = ini:r_float_ex("at_sound", k); return v or d end
+		m.base, m.crouch, m.sprint = num("base_radius_m", m.base), num("crouch_factor", m.crouch), num("sprint_factor", m.sprint)
+		m.rain, m.hear_min, m.hear_max = num("rain_cut", m.rain), num("hear_scale_min", m.hear_min), num("hear_scale_max", m.hear_max)
+		for key, d in pairs(m.mats) do m.mats[key] = num("material_factor_" .. key, d) end
+	end
+	-- hearing scale: vanilla sound threshold / installed one, times the installed NPC sound factor
+	local threshold = ini_sys:r_float_ex("stalker", "sound_threshold") or 0.5
+	local perceive = ini_sys:r_string_ex("stalker", "sound_perceive_section") or "stalker_sound_perceive"
+	local npc_factor = ini_sys:r_float_ex(perceive, "npc") or 1.0
+	local scale = threshold > 0 and (0.5 / threshold) * npc_factor or 1.0
+	m.hear = math.max(m.hear_min, math.min(m.hear_max, scale))
+	return m
+end
+
+function at_step_radius()
+	-- Radius AlifeTactics alerts hostiles with for the current movement (0 standing or crouched)
+	if not IsMoveState('mcAnyMove') then return 0 end
+	at_model = at_model or load_at_model()
+	local m = at_model
+	local stance = 1
+	if IsMoveState('mcCrouch') then stance = m.crouch
+	elseif IsMoveState('mcSprint') then stance = m.sprint end
+	if stance <= 0 then return 0 end
+	local mat = 1
+	if last_material then
+		local name = string.lower(last_material)
+		for key, f in pairs(m.mats) do
+			if string.find(name, key, 1, true) then mat = f; break end
+		end
+	end
+	local mult = 1
+	if at_mcm and at_mcm.get_config then
+		local ok, v = pcall(at_mcm.get_config, "danger_noise_mult")
+		if ok and type(v) == "number" then mult = v end
+	end
+	local rain = level.rain_factor() or 0
+	return m.base * stance * mat * mult * m.hear * (1 - m.rain * rain)
 end
 
 function stealth_noise_update()
@@ -399,9 +454,16 @@ function stealth_noise_update()
 	end
 
 	local a = db.actor
-	local radius = compute_radius()                    -- Compute the current noise radius
+	local handoff = at_noise_handoff()                 -- AlifeTactics handoff probe (once per pass)
+	if handoff and not handoff_logged then
+		handoff_logged = true                          -- Log the delegation once
+		stealth_log.log("AlifeTactics detected: hostile footstep alerts delegated to AT engine (HUD shows AT's radius)", "NOISE")
+	end
+
+	-- With the handoff, AT owns hostile footstep reactions: publish its radius for the HUD and stop
+	local radius = handoff and at_step_radius() or compute_radius()
 	current_radius = radius                            -- Publish it for the HUD bar
-	if radius <= 1 then return end                     -- Below 1 m: nothing relevant to alert
+	if handoff or radius <= 1 then return end          -- Below 1 m: nothing relevant to alert
 
 	local ap = a:position()                            -- Actor position
 	if stealth_mcm.get_config("debugx") then
@@ -409,27 +471,15 @@ function stealth_noise_update()
 	end
 
 	local r2 = radius ^ 2                              -- Squared radius for distance checks
-	local handoff = at_noise_handoff()                 -- AlifeTactics handoff probe (once per pass)
-	if handoff and not handoff_logged then
-		handoff_logged = true                          -- Log the delegation once
-		stealth_log.log("AlifeTactics detected: hostile footstep alerts delegated to AT engine", "NOISE")
-	end
-
-	-- When AlifeTactics handles hostile movement noise, skip our hostile footstep
-	-- investigate calls so AT's at_noise / at_danger owns hostile reactions, but
-	-- keep neutral-NPC investigation (AT only alerts hostiles).
 	for id in pairs(stealth_noise.online_npcs) do      -- Loop over all tracked NPCs
 		local npc = level.object_by_id(id)             -- Resolve the NPC
 		if npc and npc:alive() and IsStalker(npc) and is_hostile_to_actor(npc) and not (xr_combat_ignore and xr_combat_ignore.is_peaceful_npc and xr_combat_ignore.is_peaceful_npc(npc)) then  -- Alive hostile stalker
 			local d2 = npc:position():distance_to_sqr(ap)  -- Squared distance to the actor
 			if d2 < r2 then                            -- Inside the noise sphere
-				local skip = handoff                   -- Hostile footstep alerts delegated to AT when active
-				if not skip then
-					local alert_lvl = math.sqrt(d2) / radius < 0.45 and 2 or 1
-					investigate(npc, ap, alert_lvl)  -- Very close to the centre -> high alert, otherwise casual
-					stealth_log.count("footstep_alerts_lvl" .. alert_lvl)
-					stealth_log.debug("NOISE", "Footstep alert on NPC %d (%s) at dist %.1fm (radius %.1fm, level %d)", id, npc:character_name() or npc:name(), math.sqrt(d2), radius, alert_lvl)
-				end
+				local alert_lvl = math.sqrt(d2) / radius < 0.45 and 2 or 1
+				investigate(npc, ap, alert_lvl)    -- Very close to the centre -> high alert, otherwise casual
+				stealth_log.count("footstep_alerts_lvl" .. alert_lvl)
+				stealth_log.debug("NOISE", "Footstep alert on NPC %d (%s) at dist %.1fm (radius %.1fm, level %d)", id, npc:character_name() or npc:name(), math.sqrt(d2), radius, alert_lvl)
 			end
 		end
 	end

@@ -4,6 +4,8 @@
 -- (lamps, boxes, physics props): they never touch a luabind member that the
 -- object's class does not expose. No closures are created per call.
 
+STEALTH_REWORKED = true  -- Marker checked by stealth_compat.script (this file is Stealth Overhaul Reworked's own)
+
 local IsStalker, IsMonster, pcall, type = IsStalker, IsMonster, pcall, type
 
 function alive(obj)

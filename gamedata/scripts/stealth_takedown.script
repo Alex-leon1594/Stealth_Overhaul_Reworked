@@ -1,6 +1,8 @@
 -- Stealth Overhaul: silent takedowns and corpse hiding
 -- by xcvb
 
+STEALTH_REWORKED = true  -- Marker checked by stealth_compat.script (this file is Stealth Overhaul Reworked's own)
+
 corpses = {}
 local hide_timer = {}
 local last_update = 0

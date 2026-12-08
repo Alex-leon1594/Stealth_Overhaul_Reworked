@@ -1,0 +1,258 @@
+-- Stealth Overhaul: neutral squads react to a drawn weapon (MCM "squad_weapon_warn", on by default)
+-- by Reworked
+--
+-- Vanilla meet (xr_meet.init_meet) gives the "put your weapon away" warning (threat_na pose,
+-- meet_hide_weapon voice) only to the squad commander: every meet condlist starts with
+-- "{!is_squad_commander} nil" (or 0), so squad members stay silent. With the option on, that
+-- entry is skipped for a member while the player holds a raised weapon near a squad that has
+-- not met the player yet, and the member follows the commander's own weapon branch.
+-- Everything else stays vanilla: distances (5 m warn / 3 m stop), friends, enemies, wounded,
+-- story NPCs and "use" (members still send you to their leader).
+--
+-- The parsed condlists are shared (xr_logic memoizes them), so they are copied, never edited.
+-- One voice per encounter, leaders included: the first NPC to warn the player keeps the voice for
+-- every NPC within 15 m of it, whatever their squad (a camp usually holds several small squads,
+-- and in vanilla each squad leader warns on his own). The voice ends when the player is more than
+-- 10 m from the speaker (it can only warn within 5 m: the player has moved on, e.g. to the next
+-- campfire), after 10 s without any warning around it, or when the speaker is gone.
+-- The others raise their weapons in silence.
+--
+-- Close range, for the commander too: vanilla has no pose for "within 3 m with a raised weapon"
+-- (close_anim "{!actor_is_safemode =actor_has_weapon} nil") and makes an NPC step 5 m backwards
+-- once the player stands within ~1.2 m for 4 s (evaluator_contact "gtfo"). Together they turned
+-- an NPC who was aiming at the player away. While the warning applies the NPC now keeps
+-- the threat pose facing the player and does not step aside.
+
+STEALTH_REWORKED = true  -- Marker checked by stealth_compat.script (this file is Stealth Overhaul Reworked's own)
+
+local COND_WARN = "stealth_squad_weapon_warn"    -- member may follow the weapon branch
+local COND_MUTED = "stealth_weapon_voice_muted"  -- any NPC: another squad member has the voice
+local COND_THREAT = "stealth_weapon_threat"      -- any NPC: keep the threat pose at close range
+local THREAT_STATE = "threat_na"                 -- the pose vanilla uses at warning range
+local ENCOUNTER_CALM = 10000                     -- ms without any warning around the speaker ends the encounter
+local VOICE_RADIUS = 15                          -- NPCs within 15 m of a speaker share its voice
+local VOICE_RADIUS_SQR = VOICE_RADIUS * VOICE_RADIUS
+local ENCOUNTER_RANGE_SQR = 10 * 10              -- the voice ends once the player is further than 10 m
+
+-- meet fields gated by "{!is_squad_commander}"; "use" and "snd_on_use" are left alone
+local KEYS = {
+	close_distance = COND_WARN, close_anim = COND_WARN, close_snd_distance = COND_WARN,
+	close_snd_hello = COND_WARN, close_victim = COND_WARN,
+	far_distance = COND_WARN, far_anim = COND_WARN, far_snd_distance = COND_WARN,
+	far_snd = COND_WARN, far_victim = COND_WARN,
+}
+
+local enabled = false
+local speakers = {}                                        -- speaker id -> time its encounter was last active
+local converted = {[COND_WARN] = setmetatable({}, {__mode = "k"})}
+local is_converted = setmetatable({}, {__mode = "k"})     -- outputs of convert(), never converted again
+local threat_cache = setmetatable({}, {__mode = "k"})     -- close_anim -> copy with the threat entry
+local mute_cache = setmetatable({}, {__mode = "k"})       -- far_snd / close_snd_hello -> copy with the mute entry
+
+local function is_member_gate(entry)
+	-- {"is_squad_commander", 4} is the parsed form of "!is_squad_commander"
+	local conds = entry[2]
+	if not conds then return false end
+	for _, c in ipairs(conds) do
+		if c[1] == "is_squad_commander" and c[2] == 4 then return true end
+	end
+	return false
+end
+
+function convert(condlist, cond)
+	-- Copy of `condlist` where each "{!is_squad_commander ...}" entry also requires "!cond"
+	if type(condlist) ~= "table" or is_converted[condlist] then return condlist end
+	local cache = converted[cond]
+	if cache[condlist] then return cache[condlist] end
+
+	local out, changed = {}, false
+	for i, entry in ipairs(condlist) do
+		if is_member_gate(entry) then
+			local ne = {}
+			for k, v in pairs(entry) do ne[k] = v end
+			local nc = {}
+			for j, c in ipairs(entry[2]) do nc[j] = c end
+			nc[#nc + 1] = {cond, 4}
+			ne[2] = nc
+			out[i] = ne
+			changed = true
+		else
+			out[i] = entry
+		end
+	end
+	if not changed then out = condlist end
+	cache[condlist] = out
+	is_converted[out] = true
+	return out
+end
+
+local function insert_before_weapon(condlist, cache, nil_section, new_entry)
+	-- Copy of `condlist` with `new_entry` inserted before the vanilla weapon entry
+	-- ("{... =actor_has_weapon} <section>"), so the wounded/member/enemy gates still come first.
+	-- nil_section: the weapon entry's section is "nil" (close_anim) or a sound (far_snd, hello)
+	if type(condlist) ~= "table" then return condlist end
+	if cache[condlist] then return cache[condlist] end
+	local at
+	for i, entry in ipairs(condlist) do
+		if entry[2] and ((entry[1] == "nil") == nil_section) then
+			for _, c in ipairs(entry[2]) do
+				if c[1] == "actor_has_weapon" and c[2] == 3 then at = i; break end
+			end
+		end
+		if at then break end
+	end
+	local out = condlist
+	if at then
+		out = {}
+		for i, entry in ipairs(condlist) do
+			if i == at then out[#out + 1] = new_entry end
+			out[#out + 1] = entry
+		end
+	end
+	cache[condlist] = out
+	cache[out] = out
+	return out
+end
+
+function add_close_threat(condlist)
+	-- close_anim: "{=stealth_weapon_threat} threat_na" before "{... =actor_has_weapon} nil"
+	return insert_before_weapon(condlist, threat_cache, true, {THREAT_STATE, {{COND_THREAT, 3}}})
+end
+
+function add_voice_mute(condlist)
+	-- far_snd / close_snd_hello: "{=stealth_weapon_voice_muted} nil" before the weapon line
+	return insert_before_weapon(condlist, mute_cache, false, {"nil", {{COND_MUTED, 3}}})
+end
+
+local function warn_applies(actor, npc)
+	-- Same situation as the commander's weapon branch:
+	-- "{!after_first_meet !actor_friend !actor_is_safemode =actor_has_weapon}"
+	if not (enabled and actor and npc and npc.id) then return false end
+	if npc:has_info("npcx_is_companion") then return false end
+	local item = actor:active_item()
+	if not (item and IsWeapon(item)) then return false end
+	if game.actor_weapon_lowered and game.actor_weapon_lowered() then return false end
+	local st = db.storage[npc:id()]
+	if st and st.after_first_meet then return false end
+	local friend = xr_conditions.actor_friend
+	if friend and friend(actor, npc) then return false end
+	return true
+end
+
+local function voice_of(npc, tg)
+	-- The live speaker whose encounter covers `npc` (npc itself first), dropping finished ones
+	local id = npc:id()
+	local covered
+	local p = npc:position()
+	local ap = db.actor and db.actor:position()
+	for sid, active in pairs(speakers) do
+		local o = level.object_by_id(sid)
+		if tg - active > ENCOUNTER_CALM or not (o and o:alive())
+			or (ap and o:position():distance_to_sqr(ap) > ENCOUNTER_RANGE_SQR) then
+			speakers[sid] = nil
+		elseif sid == id then
+			covered = sid
+		elseif not covered and o:position():distance_to_sqr(p) < VOICE_RADIUS_SQR then
+			covered = sid
+		end
+	end
+	return covered
+end
+
+local function touch(npc)
+	-- The warning applies to this NPC: the encounter around it goes on
+	local tg = time_global()
+	local sid = voice_of(npc, tg)
+	if sid then speakers[sid] = tg end
+end
+
+local function claim_voice(npc)
+	-- True when `npc` is (or becomes) the voice of the encounter around it
+	local tg = time_global()
+	local sid = voice_of(npc, tg)
+	if sid then
+		speakers[sid] = tg
+		return sid == npc:id()
+	end
+	speakers[npc:id()] = tg
+	stealth_log.count("squad_weapon_warn")
+	local ap = db.actor and db.actor:position()
+	stealth_log.log(string.format("Weapon warning: %s speaks for the NPCs within %d m (player %.1f m away)",
+		npc:character_name() or npc:name(), VOICE_RADIUS, ap and math.sqrt(npc:position():distance_to_sqr(ap)) or -1), "MEET")
+	return true
+end
+
+local function cond_warn(actor, npc)
+	if not warn_applies(actor, npc) then return false end
+	touch(npc)
+	return true
+end
+
+local function cond_muted(actor, npc)
+	return warn_applies(actor, npc) and not claim_voice(npc)
+end
+
+local function cond_threat(actor, npc)
+	if not warn_applies(actor, npc) then return false end
+	touch(npc)
+	return true
+end
+
+local function patch_meet()
+	if not (xr_meet and xr_meet.init_meet and xr_conditions) then
+		stealth_log.warn("MEET", "xr_meet.init_meet not found: squad weapon warnings unavailable")
+		return
+	end
+	xr_conditions[COND_WARN] = cond_warn
+	xr_conditions[COND_MUTED] = cond_muted
+	xr_conditions[COND_THREAT] = cond_threat
+	if xr_meet.__stealth_squad_warn then return end
+	xr_meet.__stealth_squad_warn = true
+
+	-- xr_meet calls init_meet through its own module table, so this wrapper covers every NPC
+	local orig = xr_meet.init_meet
+	local failed = false
+	xr_meet.init_meet = function(npc, ini, section, st, scheme)
+		orig(npc, ini, section, st, scheme)
+		if not st then return end
+		local ok, err = pcall(function()
+			for key, cond in pairs(KEYS) do
+				st[key] = convert(st[key], cond)
+			end
+			st.close_anim = add_close_threat(st.close_anim)
+			st.far_snd = add_voice_mute(st.far_snd)
+			st.close_snd_hello = add_voice_mute(st.close_snd_hello)
+		end)
+		if not ok and not failed then
+			failed = true
+			stealth_log.warn("MEET", "condlist conversion failed: %s", tostring(err))
+		end
+	end
+
+	-- No "step aside" while the NPC is warning the player: keep clearing the 4 s proximity
+	-- timer before vanilla reads it (other mods' wrappers of this method stay in the chain)
+	local ev = xr_meet.evaluator_contact
+	local orig_eval = ev and ev.evaluate
+	if not orig_eval then
+		stealth_log.warn("MEET", "xr_meet.evaluator_contact not found: NPCs may still step aside")
+		return
+	end
+	ev.evaluate = function(self)
+		local a = self.a
+		if enabled and a and a.dtimer and not a.gtfo and db.actor then
+			local ok, applies = pcall(warn_applies, db.actor, self.object)
+			if ok and applies then a.dtimer = nil end
+		end
+		return orig_eval(self)
+	end
+end
+
+local function update_mcm_cache()
+	enabled = stealth_mcm.get_config("squad_weapon_warn") == true
+end
+
+function on_game_start()
+	update_mcm_cache()
+	RegisterScriptCallback("on_option_change", update_mcm_cache)
+	patch_meet()
+end

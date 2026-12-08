@@ -178,7 +178,7 @@
 		<text>Передача шума AlifeTactics</text>
 	</string>
 	<string id="ui_mcm_stealth_noise_handoff_desc">
-		<text>Когда установлен AlifeTactics и его система шума движения включена, оповещение враждебных сталкеров о шагах передается ему (без двойных тревог). Отключите, чтобы всегда использовать собственные радиусы шума этого мода.</text>
+		<text>Когда установлен AlifeTactics и его система шума движения включена, оповещение враждебных сталкеров о шагах передается ему (без двойных тревог), а индикатор шума показывает радиус AlifeTactics (5 м шагом, присев бесшумно). Отключите, чтобы всегда использовать собственные радиусы шума этого мода.</text>
 	</string>
 	<string id="ui_mcm_stealth_noise_hostile_only">
 		<text>Шаги предупреждают только врагов</text>
@@ -235,6 +235,13 @@
 		<text>Присядьте рядом со свежим трупом, повернувшись к нему лицом, чтобы спрятать его. Спрятанные трупы не будут обнаружены другими сталкерами.</text>
 	</string>
 
+	<string id="ui_mcm_stealth_squad_weapon_warn">
+		<text>Реакция всего отряда на оружие</text>
+	</string>
+	<string id="ui_mcm_stealth_squad_weapon_warn_desc">
+		<text>В оригинале убрать оружие просит только командир отряда. С этой опцией так же реагирует любой нейтральный боец рядом с вами (поднимает оружие и предупреждает), пока оружие у вас в руках и не опущено. У каждого костра говорит только один боец, из какого бы отряда он ни был, остальные молча поднимают оружие. Вблизи они продолжают целиться в вас, а не отворачиваются. Как и в оригинале, друзья, отряды, с которыми вы уже говорили, и опущенное оружие не учитываются.</text>
+	</string>
+
 	<string id="ui_mcm_stealth_monster_alarm_radius">
 		<text>Радиус тревоги мутантов</text>
 	</string>
@@ -247,6 +254,42 @@
 	</string>
 	<string id="ui_mcm_stealth_monster_alarm_dur_desc">
 		<text>Как долго длится бонус тревоги у сталкеров, поднятой мутантом.</text>
+	</string>
+
+	<string id="ui_mcm_stealth_view_range">
+		<text>Дальность обзора обычных NPC</text>
+	</string>
+	<string id="ui_mcm_stealth_view_range_desc">
+		<text>Дальше этого расстояния (в метрах) обычные NPC не могут вас заметить: только снайперы на позиции и, если включено ниже, NPC с оружием с прицелом. NPC, которые уже сражаются с вами, подняты по тревоге товарищем или видели вас в последнюю минуту, сохраняют полную дальность. "0" отключает ограничение (все видят до 160 м).</text>
+	</string>
+	<string id="ui_mcm_stealth_long_sight_scoped">
+		<text>Оружие с прицелом видит далеко</text>
+	</string>
+	<string id="ui_mcm_stealth_long_sight_scoped_desc">
+		<text>NPC с оружием с прицелом (установленным или встроенным) могут заметить вас дальше обычной дальности, как снайперы.</text>
+	</string>
+
+	<string id="ui_mcm_stealth_fog_vision">
+		<text>Туман скрывает вас</text>
+	</string>
+	<string id="ui_mcm_stealth_fog_vision_desc">
+		<text>Туман замедляет обнаружение кем-либо: чем дальше цель, тем сильнее, в зависимости от текущей дальности тумана. В густом тумане цель на 80 м обнаруживается примерно на 60% скорости, на 120 м около 30%; в ясный день эффект невелик. "0" отключает; под землей не действует.</text>
+	</string>
+	<string id="ui_mcm_stealth_rank_perception">
+		<text>Опыт влияет на восприятие</text>
+	</string>
+	<string id="ui_mcm_stealth_rank_perception_desc">
+		<text>Опытные NPC замечают вас быстрее: новичок 0.85x, опытный новичок 0.9x, опытный 0.95x, профессионал 1.0x, ветеран 1.05x, эксперт 1.1x, мастер 1.15x, легенда 1.2x.</text>
+	</string>
+
+	<string id="st_stealth_compat_replaced">
+		<text>Stealth Overhaul Reworked: другой мод заменяет %s. Переместите Stealth Overhaul Reworked в конец списка модов MO2 (наивысший приоритет).</text>
+	</string>
+	<string id="st_stealth_compat_original">
+		<text>Stealth Overhaul Reworked: активен оригинальный Stealth Overhaul (xcvb). Отключите его в MO2: этот мод его заменяет.</text>
+	</string>
+	<string id="st_stealth_compat_text">
+		<text>Stealth Overhaul Reworked: другой мод заменяет его тексты (ui_st_stealth.xml), и новые опции MCM показываются без перевода. Поставьте Stealth Overhaul Reworked ниже пакетов перевода в списке MO2 (выше приоритет).</text>
 	</string>
 
 	<string id="ui_mcm_stealth_squad_alert_range">
