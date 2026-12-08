@@ -11,13 +11,18 @@ local defaults = {          -- Fallback values used when MCM is not installed
 	["weight"] = 1,         -- Effect of carried weight on detection
 	["crouch"] = 0.4,       -- Detection multiplier while crouched
 	["low_crouch"] = 0.25,  -- Detection multiplier while crouched + moving slowly
-	["icon"] = true,        -- Show the HUD icon (eye / gem / noise bar)
-	["icon_type"] = 1,      -- HUD icon mode: 1 = light gem, 2 = NPC vision bar
-	["icon_x"] = 840,       -- HUD icon X position (0-1000)
-	["icon_y"] = 650,       -- HUD icon Y position (0-1000)
+	["icon"] = true,        -- Show the stealth panel (status, visibility and noise meters)
+	["hud_indicators"] = true,  -- Directional threat indicators around the crosshair
+	["hud_scale"] = 1,      -- HUD size multiplier
+	["hud_opacity"] = 0.9,  -- HUD opacity
+	["hud_autohide"] = false,  -- Fade the panel out while nothing is around
+	["icon_x"] = 840,       -- Stealth panel X position (0-1000)
+	["icon_y"] = 650,       -- Stealth panel Y position (0-1000)
 	["michiko_patch"] = false,  -- Alternative (harsher) night luminosity curve
 	["debugx"] = false,     -- Debug printing for the targeted NPC
 	["logging"] = true,     -- Write the dedicated log file (logs/stealth_overhaul.log)
+	["log_stats"] = true,   -- Periodic STATS telemetry block in the log (FPS, vision hook, detection, events)
+	["log_stats_interval"] = 60,  -- Seconds between two STATS blocks
 	["nvg_val"] = 1,        -- Night-vision multiplier for NPCs that own NVGs
 	["npc_flash"] = false,  -- Cross-NPC flashlight vision boost (may impact FPS on dense maps)
 	["noise"] = true,       -- Enable the footstep noise system
@@ -51,6 +56,13 @@ function get_config(key)
 	return defaults[key]
 end
 
+function get_all_config()
+	-- Snapshot of every option (MCM value or default), used by the session header in the log
+	local all = {}
+	for k in pairs(defaults) do all[k] = get_config(k) end
+	return all
+end
+
 function on_mcm_load()
 	-- Build the MCM menu definition for the "Stealth" section
 	op = { id= "stealth",sh=true ,gr={                  -- Section id, shown, group list
@@ -62,8 +74,11 @@ function on_mcm_load()
 			{id = "weight", type = "track", val = 2, min=0.1,max=3,step=0.1, def = 1},           -- Slider: weight effect
 			{id = "crouch", type = "track", val = 2, min=0.05,max=1,step=0.05, def = 0.4},       -- Slider: crouch multiplier
 			{id = "low_crouch", type = "track", val = 2, min=0.05,max=1,step=0.05, def = 0.25},  -- Slider: crouch + slow movement
-			{id = "icon", type = "check", val = 1, def = true},                                  -- Checkbox: show HUD icon
-			{id = "icon_type", type = "list", val = 2, def = 1, content = {{1, "Light indicator"}, {2, "NPC vision"}}, no_str = true},  -- List: icon mode
+			{id = "icon", type = "check", val = 1, def = true},                                  -- Checkbox: stealth panel
+			{id = "hud_indicators", type = "check", val = 1, def = true},                        -- Checkbox: threat indicators
+			{id = "hud_scale", type = "track", val = 2, min=0.6,max=1.6,step=0.05, def = 1},     -- Slider: HUD size
+			{id = "hud_opacity", type = "track", val = 2, min=0.3,max=1,step=0.05, def = 0.9},   -- Slider: HUD opacity
+			{id = "hud_autohide", type = "check", val = 1, def = false},                         -- Checkbox: fade the panel when calm
 			{id = "icon_x", type = "input", val = 2, min = 0, max = 1000, def = 840},           -- Number input: icon X
 			{id = "icon_y", type = "input", val = 2, min = 0, max = 1000, def = 650},           -- Number input: icon Y
 			{id = "nvg_val", type = "track", val = 2, min=0,max=3,step=0.05, def = 1},          -- Slider: NPC NVG strength
@@ -73,6 +88,8 @@ function on_mcm_load()
 			{id= "divider_b", type = "line" },
 			{id = "debugx", type = "check", val = 1, def = false},                              -- Checkbox: debug output
 			{id = "logging", type = "check", val = 1, def = true},                              -- Checkbox: dedicated log file
+			{id = "log_stats", type = "check", val = 1, def = true},                            -- Checkbox: periodic STATS telemetry
+			{id = "log_stats_interval", type = "track", val = 2, min=30,max=600,step=30, def = 60},  -- Slider: STATS interval (s)
 			{id= "divider_c", type = "line" },
 			{id = "noise", type = "check", val = 1, def = true},                                -- Checkbox: noise system
 			{id = "noise_bar", type = "check", val = 1, def = true},                            -- Checkbox: noise HUD bar

@@ -33,9 +33,9 @@ If you know the original **Stealth 2.0.1**, this is everything it did — rework
 - Rank-gated NVG ownership (20%–100% by rank); at night they show a visible red eye-dot, turn off their headlamp and see better.
 
 **HUD**
-- Dual icon: classic light gem *or* NPC-vision progress bar (white/yellow/red), fully movable in MCM.
-- Detection eye: white → amber → red, with a **smooth exponential calm-down curve** — detection fades fast when you break line of sight.
-- New noise bar under the icon shows your current noise radius in real time (hideable independently via MCM `noise_bar`, or toggled in-game with the `noise_bar_key` hotkey, default F8).
+- **Threat indicators:** arcs around the crosshair point at every hostile NPC that is noticing you and fill as their detection rises — white (noticing) → amber (searching) → red (they see you).
+- **Stealth panel:** status line (HIDDEN / SUSPICIOUS / SEARCHING / COMPROMISED), segmented visibility (light) meter and noise meter, with a marker showing how loud you can be before the nearest hostile hears you.
+- Detection calms down along a **smooth exponential curve** when you break line of sight. Size, opacity, position and auto-hide in MCM; noise meter toggle on F8.
 
 **Stealth actions**
 - Silent knife takedowns from behind (crouch + knife + undetected), fully integrated with quest/loot/stat callbacks (Stealth Kill Detection Fix compatible).
@@ -90,9 +90,9 @@ Si conoces el **Stealth 2.0.1** original, esto es todo lo que hacía — visión
 - Los stalkers de mayor rango pueden tener NVGs (20%–100% según rango); de noche muestran un punto rojo visible en el ojo, apagan su linterna y ven mejor.
 
 **HUD**
-- Icono dual: gema de luz clásica *o* barra de visión NPC (blanco/amarillo/rojo), totalmente movible en MCM.
-- Ojo de detección: blanco → ámbar → rojo, con **curva de calmado exponencial suave** — la detección se desvanece rápido al perder la línea de visión.
-- Nueva barra de ruido bajo el icono que muestra tu radio de ruido en tiempo real (ocultable de forma independiente con el MCM `noise_bar`, o con la tecla `noise_bar_key`, F8 por defecto).
+- **Indicadores de amenaza:** arcos alrededor de la mira que apuntan a cada NPC hostil que te está notando y se llenan a medida que sube su detección: blanco (te nota) → ámbar (te busca) → rojo (te ve).
+- **Panel de sigilo:** línea de estado (OCULTO / SOSPECHA / BUSCANDO / DESCUBIERTO), medidores segmentados de visibilidad (luz) y de ruido, con una marca que indica cuánto ruido puedes hacer antes de que te oiga el hostil más cercano.
+- La detección se calma con una **curva exponencial suave** al romper la línea de visión. Tamaño, opacidad, posición y ocultado automático en el MCM; el medidor de ruido se alterna con F8.
 
 **Acciones sigilosas**
 - Asesinatos silenciosos con cuchillo por la espalda (agachado + cuchillo + sin ser detectado), integrados con los callbacks de misiones/saqueo/estadísticas (compatible con Stealth Kill Detection Fix).

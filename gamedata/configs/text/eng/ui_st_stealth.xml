@@ -70,34 +70,24 @@
 	</string>
 
 	<string id="ui_mcm_stealth_icon">
-		<text>Icon</text>
+		<text>Stealth panel</text>
 	</string>
 	<string id="ui_mcm_stealth_icon_desc">
-		<text>Luminosity icon. (Displays light on actor)</text>
+		<text>Show the stealth panel: status line (hidden / suspicious / searching / compromised), visibility meter (how lit you are; amber while your torch is on) and noise meter.</text>
 	</string>
 
-	<string id="ui_mcm_stealth_icon_type">
-		<text>Icon Type</text>
-	</string>
-	<string id="ui_mcm_stealth_icon_type_desc">
-		<text>1) "Light indicator" displays amount of light on player. \n \n
-			2) "NPC vision" displays how the NPC (with the highest vision value on you) sees the player: \n
-			- White icon: NPC in normal state and does not see player; \n
-			- Yellow icon: NPC in combat/danger (has boosted vision parameters) and does not see player; \n
-			- Red icon: NPC sees player.</text>
-	</string>
 
 	<string id="ui_mcm_stealth_icon_x">
-		<text>Icon Placement X</text>
+		<text>Panel position X</text>
 	</string>
 	<string id="ui_mcm_stealth_icon_x_desc">
-		<text>Horizontal position of the stealth HUD icon on screen (0 to 1000). \n \n Default: 970</text>
+		<text>Horizontal position of the stealth panel (left edge, 0 to 1000). \n \n Default: 840</text>
 	</string>
 	<string id="ui_mcm_stealth_icon_y">
-		<text>Icon Placement Y</text>
+		<text>Panel position Y</text>
 	</string>
 	<string id="ui_mcm_stealth_icon_y_desc">
-		<text>Vertical position of the stealth HUD icon on screen (0 to 1000). \n \n Default: 650</text>
+		<text>Vertical position of the stealth panel (top edge, 0 to 768). \n \n Default: 650</text>
 	</string>
 
 	<string id="ui_mcm_stealth_nvg_val">
@@ -137,6 +127,22 @@
 		<text>Write a dedicated log file (logs/stealth_overhaul.log) with detection and noise events. Useful for debugging.</text>
 	</string>
 
+	<string id="ui_mcm_stealth_log_stats">
+		<text>Log telemetry (STATS)</text>
+	</string>
+
+	<string id="ui_mcm_stealth_log_stats_desc">
+		<text>Adds a STATS block to stealth_overhaul.log at a fixed interval: FPS, player state (crouch, light, noise), vision-hook timing (time_delta/time_quant), detection meters and event counters. Turn it on when you send logs to the mod author.</text>
+	</string>
+
+	<string id="ui_mcm_stealth_log_stats_interval">
+		<text>Telemetry interval (seconds)</text>
+	</string>
+
+	<string id="ui_mcm_stealth_log_stats_interval_desc">
+		<text>Seconds between two STATS blocks in the log.</text>
+	</string>
+
 	<string id="ui_mcm_stealth_noise">
 		<text>Footstep noise</text>
 	</string>
@@ -145,10 +151,10 @@
 	</string>
 
 	<string id="ui_mcm_stealth_noise_bar">
-		<text>Noise bar</text>
+		<text>Noise meter</text>
 	</string>
 	<string id="ui_mcm_stealth_noise_bar_desc">
-		<text>Show the blue noise-level bar under the HUD icon. Disable to hide it while keeping the noise system active.</text>
+		<text>Show the noise meter in the stealth panel. The small marker under it is the distance of the nearest hostile: when your noise reaches it, that NPC hears you (amber; red = high alert).</text>
 	</string>
 
 	<string id="ui_mcm_stealth_noise_bar_key">
@@ -267,6 +273,43 @@
 	</string>
 	<string id="ui_mcm_stealth_at_disclosure_gate_desc">
 		<text>When xlibs is installed (AlifeTactics and other Alife mods), an NPC is only told your position through xlibs' enemy disclosure if it can actually see you or is already fighting you. Prevents a whole squad from magically knowing where you are after an unseen hit. Disable to restore the stock disclosure behavior.</text>
+	</string>
+
+	<string id="ui_mcm_stealth_hud_indicators">
+		<text>Threat indicators</text>
+	</string>
+	<string id="ui_mcm_stealth_hud_indicators_desc">
+		<text>Arcs around the crosshair pointing at every hostile NPC that is noticing you. The arc fills as their detection rises: white = noticing, amber = searching, red = they see you.</text>
+	</string>
+	<string id="ui_mcm_stealth_hud_scale">
+		<text>HUD size</text>
+	</string>
+	<string id="ui_mcm_stealth_hud_scale_desc">
+		<text>Size of the stealth panel and of the threat indicator ring.</text>
+	</string>
+	<string id="ui_mcm_stealth_hud_opacity">
+		<text>HUD opacity</text>
+	</string>
+	<string id="ui_mcm_stealth_hud_opacity_desc">
+		<text>Opacity of the whole stealth HUD.</text>
+	</string>
+	<string id="ui_mcm_stealth_hud_autohide">
+		<text>Auto-hide panel</text>
+	</string>
+	<string id="ui_mcm_stealth_hud_autohide_desc">
+		<text>Fade the stealth panel out after a few seconds when you are hidden and no hostile is within 60 m. It comes back as soon as something happens.</text>
+	</string>
+	<string id="ui_st_stealth_hud_hidden">
+		<text>HIDDEN</text>
+	</string>
+	<string id="ui_st_stealth_hud_suspicious">
+		<text>SUSPICIOUS</text>
+	</string>
+	<string id="ui_st_stealth_hud_searching">
+		<text>SEARCHING</text>
+	</string>
+	<string id="ui_st_stealth_hud_compromised">
+		<text>COMPROMISED</text>
 	</string>
 
 </string_table>

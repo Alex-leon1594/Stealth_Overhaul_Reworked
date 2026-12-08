@@ -10,6 +10,8 @@
 
 online_npcs = {}        -- Global registry: game object id -> true for every alive stalker/monster in range
 current_radius = 0      -- Global: the actor's current noise radius in metres (read by the HUD bar)
+last_step = 0           -- Global: time_global() of the actor's last footstep (HUD noise pulse)
+last_noise_event = 0    -- Global: time_global() of the last loud event (item drop...) (HUD noise pulse)
 
 local cached_noise = {
     outfit_id   = nil,   -- ID of the equipped outfit (number), or nil
@@ -231,6 +233,7 @@ function alarm_nearby(obj, radius, dur)
 				visual_memory_manager.alarm_boost[id] = tg + dur  -- Boost their detection accumulation for the duration
 				suspect(npc, dur + 1000)             -- Mark them suspect a bit longer
 				investigate(npc, obj:position(), 2)  -- Send them to investigate at high alert
+				stealth_log.count("monster_alarms")
 				stealth_log.log(string.format("Monster alarm: NPC %d (%s) alerted by monster %d (radius %.1fm, dur %dms)", id, npc:character_name() or npc:name(), obj:id(), radius or 150, dur), "NOISE")
 			end
 		end
@@ -243,6 +246,7 @@ end
 local function on_footstep(mat)
 	-- Called on each actor footstep with the material name underfoot:
 	-- update the surface multiplier used by compute_radius()
+	last_step = time_global()                          -- HUD: pulse the noise meter
 	if not mat or type(mat) ~= "string" then
 		current_surface_mult = 1                       -- Unknown surface -> neutral
 		return
@@ -381,6 +385,7 @@ function stealth_noise_update()
 		current_radius = 0                             -- No live actor -> reset the HUD bar
 		return
 	end
+	process_pending_drops()                            -- Queued item drops that settled on the ground
 	local tg = time_global()                           -- Current time
 	if tg - last_update < 250 then return end          -- Throttle: at most every 250 ms
 	last_update = tg                                   -- Remember when we ran
@@ -422,6 +427,7 @@ function stealth_noise_update()
 				if not skip then
 					local alert_lvl = math.sqrt(d2) / radius < 0.45 and 2 or 1
 					investigate(npc, ap, alert_lvl)  -- Very close to the centre -> high alert, otherwise casual
+					stealth_log.count("footstep_alerts_lvl" .. alert_lvl)
 					stealth_log.debug("NOISE", "Footstep alert on NPC %d (%s) at dist %.1fm (radius %.1fm, level %d)", id, npc:character_name() or npc:name(), math.sqrt(d2), radius, alert_lvl)
 				end
 			end
@@ -443,12 +449,59 @@ function noise_at(pos, radius, alert_level)
 	end
 end
 
+-- actor_on_item_drop fires whenever an item leaves the actor's inventory, not only when it
+-- hits the ground: money and emptied ammo boxes being deleted, items moved to a stash, a corpse
+-- or a trader, new-game loadout changes, and every item when the level unloads. So drops are
+-- queued and checked a moment later: only items that still exist with no parent (lying in the
+-- world) make noise, and everything dropped together makes a single noise event.
+local DROP_SETTLE_MS = 200    -- Wait this long before checking where the dropped items ended up
+local DROP_ARM_MS = 3000      -- Ignore drops right after the session starts (loadout setup)
+local pending_drops = {}      -- item id -> section, queued by on_item_drop
+local pending_since = nil     -- time_global() of the oldest queued drop
+local drops_armed_at = nil    -- time_global() from which drops count; nil = no session yet
+
 function on_item_drop(obj, type)
-	-- When the actor drops an item, nearby NPCs hear the noise
-	if not (stealth_mcm.get_config("noise") and db.actor and db.actor:alive()) then return end  -- Noise off or no actor -> skip
+	-- Queue the drop; process_pending_drops decides a moment later whether it made noise
+	if not (obj and drops_armed_at and stealth_mcm.get_config("noise") and db.actor and db.actor:alive()) then return end
+	if time_global() < drops_armed_at then
+		stealth_log.count("item_drop_ignored_start")
+		return
+	end
+	pending_drops[obj:id()] = obj:section()
+	pending_since = pending_since or time_global()
+end
+
+function process_pending_drops()
+	if not pending_since or time_global() - pending_since < DROP_SETTLE_MS then return end
+	local dropped, n, skipped = {}, 0, 0
+	for id, sec in pairs(pending_drops) do
+		local o = level.object_by_id(id)
+		if o and not o:parent() then
+			n = n + 1
+			if n <= 4 then dropped[n] = sec end
+		else
+			skipped = skipped + 1                          -- Deleted, or now inside a box / NPC / trader
+		end
+	end
+	pending_drops, pending_since = {}, nil
+	if skipped > 0 then stealth_log.count("item_drop_not_on_ground", skipped) end
+	if n == 0 or not (db.actor and db.actor:alive()) then return end
 	local radius = math.max(10, current_radius or 0)  -- Scale the drop noise with the current noise level (min 10 m)
 	noise_at(db.actor:position(), radius, 2)          -- High alert at the actor's position
-	stealth_log.log(string.format("Item dropped (%s): noise generated at actor position (radius %.1fm)", obj and obj:section() or "unknown", radius), "NOISE")
+	stealth_log.count("item_drop_noise")
+	last_noise_event = time_global()                   -- HUD: pulse the noise meter
+	stealth_log.log(string.format("Item dropped (%s%s): noise generated at actor position (radius %.1fm)",
+		table.concat(dropped, ", "), n > 4 and string.format(" +%d more", n - 4) or "", radius), "NOISE")
+end
+
+local function on_drop_session_start()
+	pending_drops, pending_since = {}, nil
+	drops_armed_at = time_global() + DROP_ARM_MS
+end
+
+local function on_drop_session_end()
+	pending_drops, pending_since = {}, nil             -- Level unloading: its "drops" are not noise
+	drops_armed_at = nil
 end
 
 -- ============ xlibs enemy-disclosure gate ============
@@ -508,9 +561,11 @@ end
 function on_game_start()
 	-- Register all engine callbacks for this module
 	stealth_log.log("stealth_noise: subsystem initialized (base radii: crouch 3m / walk 10m / run 20m / sprint 30m)", "SYSTEM")
-	RegisterScriptCallback("actor_on_update", stealth_noise_update)          -- Periodic noise computation
-	RegisterScriptCallback("actor_on_footstep", on_footstep)                 -- Surface-dependent noise radius
-	RegisterScriptCallback("actor_on_item_drop", on_item_drop)               -- Item drops make noise
+	RegisterScriptCallback("actor_on_update", stealth_log.guard("stealth_noise.stealth_noise_update", stealth_noise_update))          -- Periodic noise computation
+	RegisterScriptCallback("actor_on_footstep", stealth_log.guard("stealth_noise.on_footstep", on_footstep))                 -- Surface-dependent noise radius
+	RegisterScriptCallback("actor_on_item_drop", stealth_log.guard("stealth_noise.on_item_drop", on_item_drop))               -- Item drops make noise
+	RegisterScriptCallback("actor_on_first_update", on_drop_session_start)   -- Arm item-drop noise after the loadout settles
+	RegisterScriptCallback("actor_on_net_destroy", on_drop_session_end)      -- Level unload: discard queued drops
 	RegisterScriptCallback("game_object_on_net_spawn", on_net_spawn)         -- Track new objects
 	RegisterScriptCallback("game_object_on_net_destroy", on_net_destroy)     -- Untrack destroyed objects
 	patch_at_disclosure_gate()                                               -- Wrap AT's disclosure (if installed)

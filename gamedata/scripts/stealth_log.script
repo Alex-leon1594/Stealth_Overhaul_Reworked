@@ -1,23 +1,97 @@
--- Stealth Overhaul: Advanced Telemetry & Diagnostic Logging
+-- Stealth Overhaul: telemetry & diagnostic log  (<anomaly>/appdata/logs/stealth_overhaul.log)
 -- by xcvb / Reworked
 --
--- Writes detailed, categorized mod-specific telemetry to <anomaly>/logs/stealth_overhaul.log
--- Provides comprehensive tracking of vision events, footstep alerts, silent takedowns,
--- corpse hiding, danger propagation, and MCM configuration changes.
+-- What it records:
+--  * Session header: mod/game/xlibs/AlifeTactics versions, Modded Exes (DLTX) detection,
+--    level, renderer, weather, game time, actor outfit, and EVERY MCM option value.
+--  * Events: one line per relevant event (spotted, alarms, takedowns, corpses, config
+--    changes...), each stamped with real time, session time and in-game time.
+--  * Periodic STATS block (MCM `log_stats`, every `log_stats_interval` s): FPS, player
+--    state (crouch/move/light/noise), vision-hook telemetry (calls/s, time_delta,
+--    time_delta/time_quant, per-call cost), detection meters, and all event counters.
+--  * Session summary when the actor is destroyed (level change, quit, load).
+--  * Lua errors inside guarded callbacks, with a traceback, rate-limited.
 --
--- Features:
---  * Memory buffering & safe batch flushing (prevents file open/close thrashing while guaranteeing zero dropped lines)
---  * Categorized prefixing: [VISION], [NOISE], [TAKEDOWN], [DANGER], [NVG], [CONFIG], [SYSTEM]
---  * Full session environment dump on startup (Game version, renderer, weather, Alife mods detected, MCM config)
---  * Safe I/O wrapped in pcall: filesystem/disk errors never break or stutter gameplay
+-- Public API (all safe to call at any time, even before the first update):
+--   stealth_log.log(msg, category)                    one raw line
+--   stealth_log.info/warn/error(category, fmt, ...)   formatted line
+--   stealth_log.debug(category, fmt, ...)             only with MCM `debugx`
+--   stealth_log.throttled(key, interval_ms, category, fmt, ...)  at most one line per key per interval
+--   stealth_log.count(key[, n])                       event counter (reported in STATS)
+--   stealth_log.sample(key, value)                    numeric sample: min/avg/max in STATS
+--   stealth_log.add_stats_provider(name, fn)          fn() -> string|nil, appended to STATS (fn resets its own window)
+--   stealth_log.guard(name, fn)                       wraps a callback: errors are logged instead of breaking the callback chain
+--
+-- Design rules: every disk access is wrapped in pcall, lines are buffered and flushed at
+-- most every 250 ms (or immediately for WARN/ERROR/SYSTEM), and the file is rotated to
+-- stealth_overhaul.old.log when it exceeds MAX_LOG_BYTES at session start.
+
+MOD_VERSION = "5.24"
+
+local LOG_NAME      = "stealth_overhaul.log"
+local OLD_LOG_NAME  = "stealth_overhaul.old.log"
+local MAX_LOG_BYTES = 4 * 1024 * 1024  -- Rotate above 4 MB
+local FLUSH_INTERVAL_MS = 250          -- Max latency before buffered lines reach the disk
+local MAX_BUFFER = 400                 -- Hard cap: drop the oldest lines past this (disk failure safety)
+local ERROR_REPEAT_LOG = 3             -- Full error lines per guard name; later repeats are only counted
+
+local fmt, floor, max, min = string.format, math.floor, math.max, math.min
+-- This file is its own module environment: `stealth_log.debug` and `stealth_log.error`
+-- below shadow Lua's `debug` library and `error` function for the whole file.
+-- Capture the real ones first.
+local lua_error, traceback = error, debug.traceback
 
 local log_path = nil          -- Cached logs directory path
 local warned_no_path = false  -- Warning flag for missing path
 local warned_io_fail = false  -- Warning flag for disk write error
+local rotated = false         -- Rotation check done for this session
 
-local log_buffer = {}         -- Queue of pending log entries
-local buffer_flush_time = 0   -- Timestamp of the last buffer flush (ms)
-local FLUSH_INTERVAL_MS = 250 -- Max latency before pending logs are written to disk
+local log_buffer = {}         -- Queue of pending log lines
+local dropped_lines = 0       -- Lines dropped because the buffer overflowed
+local buffer_flush_time = 0   -- time_global() of the last flush
+
+local session_start_tg = nil  -- time_global() at the first actor update (session clock origin)
+local throttle_next = {}      -- throttled key -> next allowed time_global()
+local counters = {}           -- key -> count in the current STATS window
+local samples = {}            -- key -> {n, sum, min, max} in the current STATS window
+local totals = {}             -- key -> count for the whole session (summary)
+local providers = {}          -- ordered list of {name, fn}
+local error_counts = {}       -- guard name -> number of errors this session
+
+-- frame / player sampling (current STATS window)
+local frame = {last = nil, sec_start = nil, sec_frames = 0, frames = 0, fps_min = nil, dt_max = 0}
+local player = {n = 0, crouch = 0, move = 0, sprint = 0, lum_sum = 0, noise_sum = 0, noise_max = 0}
+local next_player_sample = 0
+local next_stats = nil
+
+stealth_log = stealth_log or {}
+
+------------------------------------------------------------------------------- helpers
+
+local function cfg(key)
+	if not (stealth_mcm and stealth_mcm.get_config) then return nil end
+	return stealth_mcm.get_config(key)
+end
+
+-- Hot-path settings, cached (refreshed on MCM changes and once per second)
+local cached = {logging = true, stats = true, interval_ms = 60000, debugx = false}
+local cached_until = 0
+
+local function refresh_cache()
+	cached.logging = cfg("logging") ~= false
+	cached.stats = cfg("log_stats") ~= false
+	cached.interval_ms = (tonumber(cfg("log_stats_interval")) or 60) * 1000
+	cached.debugx = cfg("debugx") == true
+end
+
+local function enabled()
+	local tg = time_global()
+	if tg >= cached_until then
+		cached_until = tg + 1000
+		refresh_cache()
+	end
+	return cached.logging
+end
 
 local function find_log_path()
 	if log_path then return log_path end
@@ -34,24 +108,31 @@ local function find_log_path()
 			return log_path
 		end
 	end
-
-	local ok2, path2 = pcall(get_log_path)
-	if ok2 and type(path2) == "string" and path2 ~= "" then
-		if path2:sub(-1) ~= "\\" and path2:sub(-1) ~= "/" then path2 = path2 .. "\\" end
-		log_path = path2
-		return log_path
-	end
-
 	return nil
 end
 
-stealth_log = stealth_log or {}
+local function rotate_if_needed(dir)
+	-- Once per session: move an oversized log to stealth_overhaul.old.log
+	if rotated then return end
+	rotated = true
+	pcall(function()
+		local cur = dir .. LOG_NAME
+		local f = io.open(cur, "rb")
+		if not f then return end
+		local size = f:seek("end") or 0
+		f:close()
+		if size > MAX_LOG_BYTES then
+			os.remove(dir .. OLD_LOG_NAME)
+			os.rename(cur, dir .. OLD_LOG_NAME)
+		end
+	end)
+end
 
 local function flush_buffer()
 	if #log_buffer == 0 then return end
 
-	local current_log_path = find_log_path()
-	if not current_log_path then
+	local dir = find_log_path()
+	if not dir then
 		if not warned_no_path then
 			warned_no_path = true
 			printf("!StealthOverhaul: no usable log path found, dedicated log disabled")
@@ -59,90 +140,332 @@ local function flush_buffer()
 		log_buffer = {}
 		return
 	end
+	rotate_if_needed(dir)
 
-	pcall(function()
-		local f = io.open(current_log_path .. "stealth_overhaul.log", "a")
-		if f then
-			for i = 1, #log_buffer do
-				f:write(log_buffer[i] .. "\n")
-			end
-			f:close()
-			log_buffer = {}
-		elseif not warned_io_fail then
-			warned_io_fail = true
-			printf("!StealthOverhaul: could not open %s for writing", current_log_path .. "stealth_overhaul.log")
+	local ok_io = pcall(function()
+		local f = io.open(dir .. LOG_NAME, "a")
+		if not f then lua_error("open failed") end
+		if dropped_lines > 0 then
+			f:write(fmt("[log] %d line(s) dropped: buffer overflow while the disk was unavailable\n", dropped_lines))
+			dropped_lines = 0
 		end
+		f:write(table.concat(log_buffer, "\n"), "\n")
+		f:close()
 	end)
+	if ok_io then
+		log_buffer = {}
+	elseif not warned_io_fail then
+		warned_io_fail = true
+		printf("!StealthOverhaul: could not write %s", dir .. LOG_NAME)
+	end
+	if #log_buffer > MAX_BUFFER then  -- Disk keeps failing: keep only the newest lines
+		local keep = {}
+		for i = #log_buffer - MAX_BUFFER + 1, #log_buffer do keep[#keep + 1] = log_buffer[i] end
+		dropped_lines = dropped_lines + (#log_buffer - #keep)
+		log_buffer = keep
+	end
 end
 
-function stealth_log.log(msg, category)
-	if not (stealth_mcm and stealth_mcm.get_config) then return end
-	if stealth_mcm.get_config("logging") == false then return end
+local function session_clock()
+	-- "+SSSS.S" seconds since the first actor update of this session (or "+----.-" before it)
+	if not session_start_tg then return "+----.-" end
+	return fmt("+%6.1f", (time_global() - session_start_tg) / 1000)
+end
 
-	category = category or "INFO"
-	local time_str = os.date("[%Y-%m-%d %H:%M:%S] ", os.time())
-	local formatted_msg = time_str .. string.format("[%-8s] ", category:upper()) .. tostring(msg)
+local function game_clock()
+	-- In-game time "HH:MM" (or "--:--" in the main menu / before the level exists).
+	-- level.get_time_hours() dereferences the native game-time manager, which does not exist
+	-- during on_game_start: that is an access violation, which pcall cannot catch. Only ask for it
+	-- inside an active session (after the actor's first update) and while a level is present.
+	if not session_start_tg then return "--:--" end
+	if not (level and level.present and level.present()) then return "--:--" end
+	local ok, h, m = pcall(function() return level.get_time_hours(), level.get_time_minutes() end)
+	if ok and h and m then return fmt("%02d:%02d", h, m) end
+	return "--:--"
+end
 
-	table.insert(log_buffer, formatted_msg)
-
-	-- If buffer reaches 10 items or on critical events, flush immediately
-	if #log_buffer >= 10 or category == "SYSTEM" or category == "TAKEDOWN" or category == "WARN" then
+local function push_line(text, category)
+	category = (category or "INFO"):upper()
+	local line = fmt("%s %s [g %s] [%-8s] %s", os.date("[%Y-%m-%d %H:%M:%S]"), session_clock(), game_clock(), category, tostring(text))
+	log_buffer[#log_buffer + 1] = line
+	if #log_buffer >= 40 or category == "SYSTEM" or category == "WARN" or category == "ERROR" or category == "TAKEDOWN" then
 		flush_buffer()
 	end
 end
 
-function stealth_log.info(category, fmt, ...)
-	local ok, text = pcall(string.format, fmt, ...)
-	if ok then
-		stealth_log.log(text, category or "INFO")
+local function safe_format(f, ...)
+	local ok, text = pcall(fmt, f, ...)
+	return ok and text or tostring(f)
+end
+
+------------------------------------------------------------------------------- public API
+
+function stealth_log.log(msg, category)
+	if not enabled() then return end
+	push_line(msg, category)
+end
+
+function stealth_log.info(category, f, ...)
+	if not enabled() then return end
+	push_line(safe_format(f, ...), category or "INFO")
+end
+
+function stealth_log.debug(category, f, ...)
+	if not (enabled() and cached.debugx) then return end
+	push_line(safe_format(f, ...), category or "DEBUG")
+end
+
+function stealth_log.warn(category, f, ...)
+	if not enabled() then return end
+	push_line("WARN: " .. safe_format(f, ...), category or "WARN")
+	flush_buffer()
+end
+
+function stealth_log.error(category, f, ...)
+	-- Errors are also counted and mirrored to the engine log, even with logging off
+	local text = safe_format(f, ...)
+	stealth_log.count("errors")
+	printf("!StealthOverhaul [%s] %s", tostring(category or "ERROR"), text)
+	if not enabled() then return end
+	push_line("ERROR: " .. text, category or "ERROR")
+	flush_buffer()
+end
+
+function stealth_log.throttled(key, interval_ms, category, f, ...)
+	-- At most one line per `key` every `interval_ms`; suppressed lines are counted
+	local tg = time_global()
+	local nxt = throttle_next[key]
+	if nxt and tg < nxt then
+		stealth_log.count("throttled_lines")
+		return
+	end
+	throttle_next[key] = tg + (interval_ms or 5000)
+	stealth_log.info(category, f, ...)
+end
+
+function stealth_log.count(key, n)
+	counters[key] = (counters[key] or 0) + (n or 1)
+end
+
+function stealth_log.sample(key, value)
+	if type(value) ~= "number" or value ~= value then return end  -- ignore nil/NaN
+	local s = samples[key]
+	if not s then
+		samples[key] = {n = 1, sum = value, min = value, max = value}
 	else
-		stealth_log.log(tostring(fmt), category or "INFO")
+		s.n = s.n + 1
+		s.sum = s.sum + value
+		if value < s.min then s.min = value end
+		if value > s.max then s.max = value end
 	end
 end
 
-function stealth_log.debug(category, fmt, ...)
-	if not stealth_mcm.get_config("debugx") then return end
-	local ok, text = pcall(string.format, fmt, ...)
-	if ok then
-		stealth_log.log(text, category or "DEBUG")
-	else
-		stealth_log.log(tostring(fmt), category or "DEBUG")
+function stealth_log.add_stats_provider(name, fn)
+	for i = 1, #providers do
+		if providers[i].name == name then providers[i].fn = fn; return end
+	end
+	providers[#providers + 1] = {name = name, fn = fn}
+end
+
+function stealth_log.guard(name, fn)
+	-- Wrap a callback so a Lua error is logged with its traceback (first ERROR_REPEAT_LOG
+	-- times per name, then only counted) instead of breaking the whole callback chain.
+	return function(...)
+		local ok, err = xpcall(fn, traceback, ...)
+		if not ok then
+			local n = (error_counts[name] or 0) + 1
+			error_counts[name] = n
+			if n <= ERROR_REPEAT_LOG then
+				stealth_log.error("ERROR", "%s failed (#%d): %s", name, n, tostring(err))
+			else
+				stealth_log.count("errors")
+			end
+		end
 	end
 end
 
-function stealth_log.warn(category, fmt, ...)
-	local ok, text = pcall(string.format, fmt, ...)
-	if ok then
-		stealth_log.log(text, category or "WARN")
-	else
-		stealth_log.log(tostring(fmt), category or "WARN")
+------------------------------------------------------------------------------- session header
+
+local function modded_exes_build()
+	-- xray-monolith (Modded Exes, which provide DLTX) exports get_modded_exes_version()
+	-- (same check xlibs and AlifeTactics use). Returns the build string, or nil.
+	local getter = get_modded_exes_version
+	if type(getter) ~= "function" then return nil end
+	local ok, build = pcall(getter)
+	return ok and tostring(build) or "unknown build"
+end
+
+local function versions_line()
+	local at_ver = "no"
+	pcall(function() if _at_manifest and _at_manifest.MANIFEST then at_ver = _at_manifest.MANIFEST.version end end)
+	local xl_ver = "no"
+	pcall(function() if xlibs and xlibs.get_version then xl_ver = tostring(xlibs.get_version()) end end)
+	local mcm = ui_mcm and "yes" or "no"
+	local build = modded_exes_build()
+	return fmt("Stealth Overhaul Reworked v%s | Anomaly %s | Modded Exes: %s | MCM: %s | xlibs: %s | AlifeTactics: %s",
+		MOD_VERSION, tostring(GAME_VERSION or "?"), build or "NOT DETECTED (DLTX patches and net_spawn callbacks inactive!)", mcm, xl_ver, at_ver)
+end
+
+local function world_line()
+	local level_name, weather, outfit, faction = "?", "?", "none", "?"
+	pcall(function() level_name = level.name() end)
+	pcall(function() weather = level_weathers.get_weather_manager():get_curr_weather_preset() end)
+	pcall(function() local o = db.actor:item_in_slot(7); if o then outfit = o:section() end end)
+	pcall(function() faction = get_actor_true_community and get_actor_true_community() or character_community(db.actor) end)
+	return fmt("Level: %s | Renderer: %s | Weather: %s | Game time %s | Actor: %s, outfit %s",
+		level_name, tostring(get_console_cmd(0, "renderer") or "?"), tostring(weather), game_clock(), tostring(faction), outfit)
+end
+
+local function mcm_lines()
+	-- Every option, 6 per line, sorted by key
+	local all = stealth_mcm and stealth_mcm.get_all_config and stealth_mcm.get_all_config()
+	if not all then return {} end
+	local keys = {}
+	for k in pairs(all) do keys[#keys + 1] = k end
+	table.sort(keys)
+	local lines, cur = {}, {}
+	for _, k in ipairs(keys) do
+		local v = all[k]
+		if type(v) == "number" and v ~= floor(v) then v = fmt("%.2f", v) end
+		cur[#cur + 1] = k .. "=" .. tostring(v)
+		if #cur == 6 then lines[#lines + 1] = table.concat(cur, "  "); cur = {} end
 	end
+	if #cur > 0 then lines[#lines + 1] = table.concat(cur, "  ") end
+	return lines
 end
 
 function stealth_log.dump_session_info()
-	local renderer = get_console_cmd(0, "renderer") or "unknown"
-	local level_name = (level and level.name and level.name()) or "unknown"
-	local weather_name = (level_weathers and level_weathers.get_weather_manager and level_weathers.get_weather_manager():get_curr_weather_preset()) or "unknown"
-	local game_ver = GAME_VERSION or "Anomaly"
+	local sep = string.rep("=", 100)
+	stealth_log.log(sep, "SYSTEM")
+	stealth_log.log("SESSION START | " .. versions_line(), "SYSTEM")
+	stealth_log.log(world_line(), "SYSTEM")
+	for _, l in ipairs(mcm_lines()) do stealth_log.log("MCM " .. l, "CONFIG") end
+	local interval = tonumber(cfg("log_stats_interval")) or 60
+	stealth_log.log(fmt("Telemetry: STATS every %ds (%s) | debug lines: %s", interval, cfg("log_stats") == false and "off" or "on", cfg("debugx") and "on" or "off"), "SYSTEM")
+	stealth_log.log(sep, "SYSTEM")
+end
 
-	stealth_log.log("==================================================================", "SYSTEM")
-	stealth_log.log(string.format("Stealth Overhaul Reworked v5.20 session initialized | Engine: %s | Level: %s | Renderer: %s | Weather: %s", game_ver, level_name, renderer, weather_name), "SYSTEM")
-	
-	-- Detected compatibility modules
-	local at_present = at_mcm ~= nil
-	local xlibs_present = xcombat ~= nil or xcreature ~= nil
-	local plus_present = alife_plus ~= nil or (alife_storage_manager and alife_storage_manager.get_state) ~= nil
-	stealth_log.log(string.format("Mod Ecosystem Detected: AlifeTactics=%s | xlibs=%s | AlifePlus=%s", tostring(at_present), tostring(xlibs_present), tostring(plus_present)), "SYSTEM")
+------------------------------------------------------------------------------- STATS
 
-	-- Active MCM settings summary
-	local cfg_noise = stealth_mcm.get_config("noise")
-	local cfg_handoff = stealth_mcm.get_config("noise_handoff")
-	local cfg_hostile_only = stealth_mcm.get_config("noise_hostile_only")
-	local cfg_takedown = stealth_mcm.get_config("takedown")
-	local cfg_nvg = stealth_mcm.get_config("npc_nvg")
-	local cfg_scale = stealth_mcm.get_config("noise_scale") or 1.0
-	stealth_log.log(string.format("Configuration: Noise=%s (scale=%.1f, handoff=%s, hostile_only=%s) | Takedown=%s | NVG=%s", tostring(cfg_noise), cfg_scale, tostring(cfg_handoff), tostring(cfg_hostile_only), tostring(cfg_takedown), tostring(cfg_nvg)), "CONFIG")
-	stealth_log.log("==================================================================", "SYSTEM")
+local function fmt_sample(s, f)
+	f = f or "%.2f"
+	return fmt(f .. "/" .. f .. "/" .. f, s.min, s.sum / s.n, s.max)
+end
+
+local function sorted_keys(t)
+	local keys = {}
+	for k in pairs(t) do keys[#keys + 1] = k end
+	table.sort(keys)
+	return keys
+end
+
+local function reset_window()
+	counters = {}
+	samples = {}
+	frame.frames, frame.fps_min, frame.dt_max = 0, nil, 0
+	for k in pairs(player) do player[k] = 0 end
+end
+
+function stealth_log.report_stats(window_s)
+	-- One STATS block for the elapsed window, then reset the window counters
+	local lines = {}
+	local secs = max(window_s or 1, 0.001)
+
+	-- frame rate
+	if frame.frames > 0 then
+		lines[#lines + 1] = fmt("frame: fps avg %.0f, worst second %s, longest frame %d ms",
+			frame.frames / secs, frame.fps_min and tostring(frame.fps_min) or "-", frame.dt_max)
+	end
+
+	-- player state (sampled 4x per second)
+	if player.n > 0 then
+		local n = player.n
+		lines[#lines + 1] = fmt("player: crouched %d%%, moving %d%%, sprinting %d%%, light avg %.2f, noise radius avg %.1f m / max %.1f m",
+			floor(100 * player.crouch / n + 0.5), floor(100 * player.move / n + 0.5), floor(100 * player.sprint / n + 0.5),
+			player.lum_sum / n, player.noise_sum / n, player.noise_max)
+	end
+
+	-- module providers (vision hook, NVG, ...)
+	for _, p in ipairs(providers) do
+		local ok, text = pcall(p.fn, secs)
+		if ok and text and text ~= "" then
+			lines[#lines + 1] = p.name .. ": " .. text
+		elseif not ok then
+			lines[#lines + 1] = p.name .. ": <provider error: " .. tostring(text) .. ">"
+		end
+	end
+
+	-- generic samples
+	local skeys = sorted_keys(samples)
+	if #skeys > 0 then
+		local parts = {}
+		for _, k in ipairs(skeys) do parts[#parts + 1] = k .. " " .. fmt_sample(samples[k]) end
+		lines[#lines + 1] = "samples (min/avg/max): " .. table.concat(parts, " | ")
+	end
+
+	-- event counters (+ session totals)
+	local ckeys = sorted_keys(counters)
+	if #ckeys > 0 then
+		local parts = {}
+		for _, k in ipairs(ckeys) do
+			parts[#parts + 1] = k .. "=" .. counters[k]
+			totals[k] = (totals[k] or 0) + counters[k]
+		end
+		lines[#lines + 1] = "events: " .. table.concat(parts, " ")
+	else
+		lines[#lines + 1] = "events: none"
+	end
+
+	stealth_log.log(fmt("---- STATS (last %.0f s) ----", secs), "STATS")
+	for _, l in ipairs(lines) do stealth_log.log("  " .. l, "STATS") end
+	reset_window()
+end
+
+local function report_session_summary()
+	-- Fold the open window into the totals, then write the whole-session counters
+	for k, v in pairs(counters) do totals[k] = (totals[k] or 0) + v end
+	counters = {}
+	if not session_start_tg then return end
+	local keys = sorted_keys(totals)
+	local parts = {}
+	for _, k in ipairs(keys) do parts[#parts + 1] = k .. "=" .. totals[k] end
+	stealth_log.log(fmt("SESSION END after %.0f s | totals: %s", (time_global() - session_start_tg) / 1000,
+		#parts > 0 and table.concat(parts, " ") or "no events"), "SYSTEM")
+	totals = {}
+	flush_buffer()
+end
+
+------------------------------------------------------------------------------- update loop
+
+local function sample_player(tg)
+	if tg < next_player_sample then return end
+	next_player_sample = tg + 250
+	player.n = player.n + 1
+	pcall(function()
+		if IsMoveState("mcCrouch") then player.crouch = player.crouch + 1 end
+		if IsMoveState("mcAnyMove") then player.move = player.move + 1 end
+		if IsMoveState("mcSprint") then player.sprint = player.sprint + 1 end
+	end)
+	local ok, lum = pcall(visual_memory_manager.icon_lum)
+	if ok and type(lum) == "number" then player.lum_sum = player.lum_sum + lum end
+	local r = stealth_noise and stealth_noise.current_radius or 0
+	player.noise_sum = player.noise_sum + r
+	if r > player.noise_max then player.noise_max = r end
+end
+
+local function sample_frame(tg)
+	if frame.last then
+		local dt = tg - frame.last
+		if dt > frame.dt_max then frame.dt_max = dt end
+	end
+	frame.last = tg
+	frame.frames = frame.frames + 1
+	if not frame.sec_start then frame.sec_start = tg end
+	frame.sec_frames = frame.sec_frames + 1
+	if tg - frame.sec_start >= 1000 then
+		if not frame.fps_min or frame.sec_frames < frame.fps_min then frame.fps_min = frame.sec_frames end
+		frame.sec_start, frame.sec_frames = tg, 0
+	end
 end
 
 local function on_update()
@@ -151,13 +474,42 @@ local function on_update()
 		buffer_flush_time = tg
 		flush_buffer()
 	end
+	if not (enabled() and cached.stats) then return end
+
+	sample_frame(tg)
+	sample_player(tg)
+
+	local interval = cached.interval_ms
+	if interval <= 0 then return end
+	if not next_stats then next_stats = tg + interval; return end
+	if tg >= next_stats then
+		local window = (tg - (next_stats - interval)) / 1000
+		next_stats = tg + interval
+		stealth_log.report_stats(window)
+	end
+end
+
+local function on_first_update()
+	session_start_tg = time_global()
+	next_stats = nil
+	frame.last, frame.sec_start, frame.sec_frames = nil, nil, 0
+	reset_window()
+	stealth_log.dump_session_info()
+end
+
+local function on_actor_destroy()
+	report_session_summary()
+	flush_buffer()
+	session_start_tg = nil
 end
 
 function on_game_start()
-	RegisterScriptCallback("actor_on_first_update", function()
-		stealth_log.dump_session_info()
-	end)
+	RegisterScriptCallback("on_option_change", function() cached_until = 0 end)
+	RegisterScriptCallback("actor_on_first_update", on_first_update)
 	RegisterScriptCallback("actor_on_update", on_update)
-	RegisterScriptCallback("actor_on_net_destroy", flush_buffer)
-	RegisterScriptCallback("on_game_end", flush_buffer)
+	RegisterScriptCallback("actor_on_net_destroy", on_actor_destroy)
+end
+
+function on_game_end()
+	flush_buffer()
 end

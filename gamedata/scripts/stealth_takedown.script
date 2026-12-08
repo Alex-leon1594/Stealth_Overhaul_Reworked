@@ -61,27 +61,60 @@ local function is_protected_target(npc)
 	return false
 end
 
-local function try_takedown()
+-- Failed-swing diagnostics: why the closest NPC in reach was not taken down
+local last_reject_swing = 0
+local function report_rejection(tg, source, crouched, near, reason, extra)
+	if tg - last_reject_swing < 600 then return end  -- Both triggers fire for one swing: count it once
+	last_reject_swing = tg
+	if not near then
+		stealth_log.count("takedown_swing_no_target")
+		return
+	end
+	stealth_log.count("takedown_reject_" .. reason)
+	stealth_log.throttled("takedown_reject", 1500, "TAKEDOWN",
+		"Takedown refused (%s): %s (ID %d) at %.2f m, reason=%s%s%s",
+		source or "?", near:character_name() or near:name(), near:id(), math.sqrt(near:position():distance_to_sqr(db.actor:position())),
+		reason, extra or "", crouched and "" or " (actor not crouched)")
+end
+
+local function try_takedown(source)
 	local tg = time_global()
 	if tg < takedown_cd then return end
 
 	local wpn = db.actor:active_item()
 	if not (wpn and IsWeapon(wpn) and IsMelee(wpn)) then return end
-	if not IsMoveState('mcCrouch') then return end
 
 	local ap = db.actor:position()
 	local fwd = db.actor:direction()
 	local best
 	local best_dot = -2
+	local near, near_d2, near_reason, near_extra = nil, 99, nil, nil  -- Closest rejected candidate (diagnostics)
+	local function reject(npc, d2, reason, extra)
+		if d2 < near_d2 then near, near_d2, near_reason, near_extra = npc, d2, reason, extra end
+	end
 
+	local crouched = IsMoveState('mcCrouch')
 	for id in pairs(stealth_noise.online_npcs) do
 		local npc = level and level.object_by_id(id)
-		if npc and IsStalker(npc) and alive(npc) and npc:id() ~= AC_ID and not is_protected_target(npc) then
-			if npc:position():distance_to_sqr(ap) <= 4.84 then
-				if not npc:see(db.actor) and not npc:best_enemy() then
+		if npc and IsStalker(npc) and alive(npc) and npc:id() ~= AC_ID then
+			local d2 = npc:position():distance_to_sqr(ap)
+			if d2 <= 4.84 then
+				if not crouched then
+					reject(npc, d2, "not_crouched")
+				elseif is_protected_target(npc) then
+					reject(npc, d2, "protected")
+				elseif npc:see(db.actor) then
+					reject(npc, d2, "sees_actor")
+				elseif npc:best_enemy() then
+					reject(npc, d2, "in_combat")
+				else
 					local st = db.storage[id]
 					local vma = visual_memory_manager.alarm_boost and visual_memory_manager.alarm_boost[id]
-					if not (st and st.danger_flag) and not (vma and vma > tg) then
+					if st and st.danger_flag then
+						reject(npc, d2, "in_danger")
+					elseif vma and vma > tg then
+						reject(npc, d2, "squad_alarm")
+					else
 						local dir = vector():set(npc:position()):sub(ap)
 						local ml = dir:magnitude()
 						if ml > 0.01 then
@@ -89,7 +122,11 @@ local function try_takedown()
 							local dot = fwd:dotproduct(dir)
 							local npc_dir = vector():set(npc:direction())
 							local behind_dot = npc_dir:dotproduct(dir)
-							if dot > best_dot and behind_dot > -0.2 then
+							if behind_dot <= -0.2 then
+								reject(npc, d2, "facing_actor", string.format(" (npc facing %.2f, needs > -0.20)", behind_dot))
+							elseif dot < 0.55 then
+								reject(npc, d2, "bad_aim", string.format(" (aim %.2f, needs >= 0.55)", dot))
+							elseif dot > best_dot then
 								best_dot = dot
 								best = npc
 							end
@@ -100,7 +137,10 @@ local function try_takedown()
 		end
 	end
 
-	if not best or best_dot < 0.55 then return end
+	if not best then
+		report_rejection(tg, source, crouched, near, near_reason, near_extra)
+		return
+	end
 
 	-- Capture the victim's squad id BEFORE the kill: after death the squad
 	-- handle is no longer readable, and the "nervous squad" persistence
@@ -113,10 +153,12 @@ local function try_takedown()
 		end
 	end
 
-	local kill_ok = pcall(function() best:kill(db.actor) end)
+	local kill_ok, kill_err = pcall(function() best:kill(db.actor) end)
 	if not kill_ok then
+		stealth_log.error("TAKEDOWN", "kill() failed on NPC %d: %s", best:id(), tostring(kill_err))
 		return
 	end
+	stealth_log.count("takedowns")
 	corpses[best:id()] = {hidden = false, t = time_global()}
 	takedown_cd = tg + 1000
 	news_manager.send_tip(db.actor, "Silent takedown", 0, nil, 1500)
@@ -124,7 +166,7 @@ local function try_takedown()
 	local victim_name = best:character_name() or best:name()
 	local victim_comm = character_community(best) or "unknown"
 	local victim_rank = (ranks and ranks.get_obj_rank_name and ranks.get_obj_rank_name(best)) or "unknown"
-	stealth_log.log(string.format("Silent takedown: %s (ID %d, %s, %s) eliminated with %s", victim_name, best:id(), victim_comm, victim_rank, wpn and wpn:section() or "knife"), "TAKEDOWN")
+	stealth_log.log(string.format("Silent takedown: %s (ID %d, %s, %s) eliminated with %s (trigger: %s, aim %.2f)", victim_name, best:id(), victim_comm, victim_rank, wpn and wpn:section() or "knife", source or "?", best_dot), "TAKEDOWN")
 	if victim_squad_id and visual_memory_manager and visual_memory_manager.mark_squad_nervous then
 		visual_memory_manager.mark_squad_nervous(victim_squad_id, time_global())  -- Squad gets a temporary perception bonus
 	end
@@ -134,7 +176,7 @@ function on_weapon_fired()
 	if not (stealth_mcm.get_config("takedown") and db.actor and db.actor:alive()) then return end
 	local wpn = db.actor:active_item()
 	if not (wpn and IsWeapon(wpn) and IsMelee(wpn)) then return end
-	try_takedown()
+	try_takedown("weapon_fired")
 end
 
 -- Fallback trigger: the knife strike runs on the HUD fire states (eFire = 5, eFire2 = 6),
@@ -147,7 +189,7 @@ local function on_hud_animation_mark(state, mark, obj)
 	if not (stealth_mcm.get_config("takedown") and db.actor and db.actor:alive()) then return end
 	local wpn = obj or db.actor:active_item()
 	if not (wpn and IsWeapon(wpn) and IsMelee(wpn)) then return end
-	try_takedown()
+	try_takedown("hud_mark")
 end
 
 function stealth_takedown_update()
@@ -196,6 +238,7 @@ function stealth_takedown_update()
 						pcall(function() npc:set_corpse_ready(false) end)
 						pcall(function() npc:set_visible(false) end)
 						news_manager.send_tip(db.actor, "Corpse hidden", 0, nil, 1500)
+						stealth_log.count("corpses_hidden")
 						stealth_log.log(string.format("Corpse hidden: NPC %d (%s) at distance %.1fm", id, npc:character_name() or npc:name(), math.sqrt(pos:distance_to_sqr(ap))), "TAKEDOWN")
 					end
 				end
@@ -275,9 +318,9 @@ local function on_first_update()
 end
 
 function on_game_start()
-	RegisterScriptCallback("actor_on_update", stealth_takedown_update)
-	RegisterScriptCallback("actor_on_weapon_fired", on_weapon_fired)
-	RegisterScriptCallback("actor_on_hud_animation_mark", on_hud_animation_mark)  -- Knife strike fallback (vanilla 1.5.3 callback)
+	RegisterScriptCallback("actor_on_update", stealth_log.guard("stealth_takedown.stealth_takedown_update", stealth_takedown_update))
+	RegisterScriptCallback("actor_on_weapon_fired", stealth_log.guard("stealth_takedown.on_weapon_fired", on_weapon_fired))
+	RegisterScriptCallback("actor_on_hud_animation_mark", stealth_log.guard("stealth_takedown.on_hud_animation_mark", on_hud_animation_mark))  -- Knife strike fallback (vanilla 1.5.3 callback)
 	RegisterScriptCallback("npc_on_eval_danger", on_eval_danger)
 	RegisterScriptCallback("save_state", save_state)
 	RegisterScriptCallback("load_state", load_state)

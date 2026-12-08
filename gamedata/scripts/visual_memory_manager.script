@@ -150,7 +150,65 @@ local community_mult = {  -- Perception multiplier per faction
 	["ecolog"]		= 0.85,  -- Ecologists: poorest eyes
 }
 
-function get_visible_value(npc,who,time_delta,time_quant,luminocity,velocity_factor,velocity,distance,object_distance,always_visible_distance)
+-- ===================== telemetry (read by stealth_log STATS) =====================
+-- Plain Lua counters only: the hook runs for every observer/target pair, so no
+-- function calls into stealth_log happen here except on rare events (spotted).
+local telem = {}
+local det_start = {}          -- npc id -> time_global() when its meter on the actor started rising
+local COST_SAMPLE_EVERY = 64  -- Measure the hook cost on 1 call out of N (profile_timer, microseconds)
+
+-- ===================== detection rate normalization =====================
+-- The engine calls get_visible_value once per NPC vision update and adds the result to the NPC's
+-- meter. The interval between updates (time_delta) depends on frame rate, NPC count and distance,
+-- so a fixed per-call step made detection faster or slower with performance. Vanilla multiplies
+-- by time_delta/time_quant; this formula was balanced without it. RATE_REF is the average ratio
+-- measured in game (v5.23 telemetry: 2.34/2.64/3.46 min/avg/max at 58 fps), so at that rate the
+-- balance is unchanged and every other rate is scaled to the same detection speed per second.
+-- The clamp keeps a hitch (huge time_delta) from filling a meter in a single call.
+local RATE_REF, RATE_MIN, RATE_MAX = 2.6, 0.5, 2.0
+local function rate_factor(time_delta, time_quant)
+	if not (time_delta and time_quant) or time_quant <= 0 or time_delta <= 0 then return 1 end
+	local f = (time_delta / time_quant) / RATE_REF
+	if f < RATE_MIN then return RATE_MIN elseif f > RATE_MAX then return RATE_MAX end
+	return f
+end
+local ptimer_ctor = rawget(_G, "profile_timer")
+
+local function reset_telem()
+	telem.calls, telem.cost_n, telem.cost_us, telem.cost_max = 0, 0, 0, 0
+	telem.act_n, telem.seen_n = 0, 0
+	telem.td_sum, telem.td_min, telem.td_max = 0, nil, 0
+	telem.r_sum, telem.r_min, telem.r_max = 0, nil, 0
+	telem.step_sum, telem.step_max = 0, 0
+	telem.rate_sum = 0
+	telem.meter_peak = 0
+	telem.npcs, telem.npc_count = {}, 0
+end
+reset_telem()
+
+local function vision_stats(secs)
+	-- STATS provider: one line, then reset the window
+	local t = telem
+	local parts = {}
+	parts[#parts + 1] = string.format("hook %d calls (%.0f/s)", t.calls, t.calls / secs)
+	if t.cost_n > 0 then
+		parts[#parts + 1] = string.format("cost avg %.1f us / max %.0f us (1 of %d calls timed)", t.cost_us / t.cost_n, t.cost_max, COST_SAMPLE_EVERY)
+	end
+	if t.act_n > 0 then
+		parts[#parts + 1] = string.format("vs actor: %d evals by %d hostile NPCs (%d while seen)", t.act_n, t.npc_count, t.seen_n)
+		parts[#parts + 1] = string.format("time_delta min/avg/max %.3f/%.3f/%.3f s", t.td_min or 0, t.td_sum / t.act_n, t.td_max)
+		parts[#parts + 1] = string.format("time_delta/time_quant %.2f/%.2f/%.2f", t.r_min or 0, t.r_sum / t.act_n, t.r_max)
+		parts[#parts + 1] = string.format("rate factor avg %.2f", t.rate_sum / t.act_n)
+		parts[#parts + 1] = string.format("step avg %.2f max %.2f", t.step_sum / t.act_n, t.step_max)
+		parts[#parts + 1] = string.format("meter peak %d%%", math.floor(t.meter_peak * 100 + 0.5))
+	else
+		parts[#parts + 1] = "vs actor: no hostile NPC evaluated the player"
+	end
+	reset_telem()
+	return table.concat(parts, " | ")
+end
+
+local function evaluate_visible(npc,who,time_delta,time_quant,luminocity,velocity_factor,velocity,distance,object_distance,always_visible_distance)
 	-- MAIN ENGINE HOOK: called by the engine during its visibility check for every
 	-- (npc, who) pair. The returned value is ADDED to the npc's visibility;
 	-- if it reaches visibility_threshold, the npc sees the object.
@@ -281,6 +339,7 @@ function get_visible_value(npc,who,time_delta,time_quant,luminocity,velocity_fac
 --============ memory ====================
 	local tg = time_global()                         -- Current engine time in ms
 	local memory_factor = 0                          -- How strongly "last known position" memory contributes
+	local spotted_now = false                        -- A hostile stalker saw the actor for the first time this call
 	local mcm_memory = cfg.memory  -- Memory strength from MCM
 
 	if npc_alive and (IsStalker(who) or IsMonster(who)) and who:alive() then  -- Both sides valid
@@ -295,7 +354,7 @@ function get_visible_value(npc,who,time_delta,time_quant,luminocity,velocity_fac
 			if not inner then inner = {}; vision_memory[nid] = inner end  -- Keep sightings of other objects
 			inner[wid] = tg                          -- Mark the sighting time
 			if who_is_actor and npc_is_stalker and is_hostile_to_actor(npc) then  -- Actor was seen by a hostile stalker
-				stealth_log.log(string.format("Player spotted by %s (ID %d, %s, %s) at distance %.1fm", npc:character_name() or npc:name(), npc:id(), character_community(npc) or "unknown", (ranks and ranks.get_obj_rank_name and ranks.get_obj_rank_name(npc)) or "unknown", object_distance), "VISION")
+				spotted_now = true                    -- Logged below, once the detection factors are computed
 				local squad_alert_range = cfg.squad_alert_range  -- MCM: squad alert radius (0 = off)
 				local squad_alert_dur = cfg.squad_alert_dur      -- MCM: squad alert duration
 				local squad = get_object_squad(npc)  -- Their squad
@@ -314,6 +373,7 @@ function get_visible_value(npc,who,time_delta,time_quant,luminocity,velocity_fac
 					end
 					if count > 0 then
 						stealth_log.log(string.format("Squad alarm: %s alerted %d squadmates (range %.0fm, dur %dms)", npc:character_name() or npc:name(), count, squad_alert_range, squad_alert_dur), "VISION")
+						stealth_log.count("squad_alarms")
 					end
 				end
 			end
@@ -385,12 +445,35 @@ function get_visible_value(npc,who,time_delta,time_quant,luminocity,velocity_fac
 	local weight = wnj > 1 and wnj or 1               -- Minimum 1 (no weight penalty for light loads)
 	local Luminocity = (40 * luminocity * lum_dist + shot_mult) * (cfg.luminocity or 1)  -- Final light + gunshot term, MCM scaled
 	local step_incr = math.max(0, Luminocity * Velocity * eq_dist * weight * crouch * danger_mult * camo_x * scheme_mult * comm_mult * nervous_squad_mult * adapt * glare * npc_nvg_mult * alarm * prox_boost + memory_factor + actor_marked)  -- FINAL visibility increment for this engine call
+	local rate = rate_factor(time_delta, time_quant)  -- Same detection speed per second at any update rate
+	step_incr = step_incr * rate
 --===============================================
 
 	if who_is_actor and npc_alive and is_hostile_to_actor(npc) then  -- Hostile NPC evaluating the actor: track for the HUD
 		local nid = npc_id                             -- NPC id
 		local thr = npc:visibility_threshold()         -- Their detection threshold
-		if npc:see(who) then
+		local seen = npc:see(who)
+
+		-- telemetry (plain Lua, see vision_stats)
+		local t = telem
+		t.act_n = t.act_n + 1
+		if not t.npcs[nid] then t.npcs[nid] = true; t.npc_count = t.npc_count + 1 end
+		if seen then t.seen_n = t.seen_n + 1 end
+		local td = time_delta or 0
+		t.td_sum = t.td_sum + td
+		if not t.td_min or td < t.td_min then t.td_min = td end
+		if td > t.td_max then t.td_max = td end
+		if time_quant and time_quant > 0 then
+			local r = td / time_quant
+			t.r_sum = t.r_sum + r
+			if not t.r_min or r < t.r_min then t.r_min = r end
+			if r > t.r_max then t.r_max = r end
+		end
+		t.rate_sum = t.rate_sum + rate
+		t.step_sum = t.step_sum + step_incr
+		if step_incr > t.step_max then t.step_max = step_incr end
+
+		if seen then
 			vis_acc[nid] = thr                         -- Actively seen -> detection capped at the threshold
 			vis_decay[nid] = time_global()             -- Reset the calm clock so the decay starts fresh when they lose sight
 		else
@@ -406,6 +489,29 @@ function get_visible_value(npc,who,time_delta,time_quant,luminocity,velocity_fac
 			if vis_acc[nid] > thr then vis_acc[nid] = thr end  -- Cap at the threshold
 		end
 		vis_last[nid] = time_global()                  -- Record when we last evaluated them
+
+		-- Detection timeline: when did this NPC's meter start rising?
+		local frac = thr > 0 and (vis_acc[nid] or 0) / thr or 0
+		if frac > t.meter_peak then t.meter_peak = frac end
+		if frac >= 0.02 and not det_start[nid] then
+			det_start[nid] = tg
+		elseif frac < 0.01 and not seen then
+			det_start[nid] = nil
+		end
+
+		if spotted_now then
+			local started = det_start[nid]
+			stealth_log.count("spotted")
+			stealth_log.sample("spot_dist_m", object_distance)
+			stealth_log.sample("spot_time_s", started and (tg - started) / 1000 or 0)
+			stealth_log.log(string.format(
+				"Player spotted by %s (ID %d, %s, %s) at %.1f m after %s | light %.2f, velocity %.2f, dist %.2f, weight %.2f, crouch %.2f, camo %.2f, scheme %.2f, faction %.2f, alarm %.1f, prox %.2f, memory %.1f, rate %.2f | step %.2f/threshold %.0f",
+				npc:character_name() or npc:name(), nid, character_community(npc) or "unknown",
+				(ranks and ranks.get_obj_rank_name and ranks.get_obj_rank_name(npc)) or "unknown", object_distance,
+				(started and started < tg) and string.format("%.1f s of rising meter", (tg - started) / 1000) or "no build-up (instant)",
+				Luminocity, Velocity, eq_dist, weight, crouch, camo_x, scheme_mult, comm_mult, alarm, prox_boost, memory_factor, rate, step_incr, thr), "VISION")
+			det_start[nid] = nil
+		end
 	end
 
 
@@ -446,7 +552,7 @@ function get_visible_value(npc,who,time_delta,time_quant,luminocity,velocity_fac
 			printf("6.f) jacketmult --------- %s", jacketmult)
 			printf("7. memory ------------- %s", memory_factor)
 			printf("8. Step incr --- %s", step_incr)
-			printf("9. time_delta/time_quant --- %s / %s (vanilla scales by this ratio; this formula does not)", time_delta, time_quant)
+			printf("9. time_delta/time_quant --- %s / %s (rate factor %s, reference ratio %s)", time_delta, time_quant, rate, RATE_REF)
 			actor_menu.set_msg(1, strformat("Threshold: %s/%s || (Lumin: %s | Veloc: %s | Dist: %s | Weight: %s | Memory: %s || Total per update: %s)", r(summ,2), obj:visibility_threshold(), r(Luminocity,2), r(Velocity,2), r(eq_dist,2), r(weight,2), r(memory_factor,2), r(step_incr,2) ))  -- One-line summary in the actor menu
 		end
 
@@ -459,6 +565,24 @@ function get_visible_value(npc,who,time_delta,time_quant,luminocity,velocity_fac
 
 
 	return step_incr  -- Return the visibility increment to the engine
+end
+
+function get_visible_value(npc,who,time_delta,time_quant,luminocity,velocity_factor,velocity,distance,object_distance,always_visible_distance)
+	-- Engine entry point: counts calls and times 1 call out of COST_SAMPLE_EVERY
+	local c = telem.calls + 1
+	telem.calls = c
+	if ptimer_ctor and c % COST_SAMPLE_EVERY == 0 then
+		local timer = ptimer_ctor()
+		timer:start()
+		local v = evaluate_visible(npc,who,time_delta,time_quant,luminocity,velocity_factor,velocity,distance,object_distance,always_visible_distance)
+		timer:stop()
+		local us = timer:time()
+		telem.cost_n = telem.cost_n + 1
+		telem.cost_us = telem.cost_us + us
+		if us > telem.cost_max then telem.cost_max = us end
+		return v
+	end
+	return evaluate_visible(npc,who,time_delta,time_quant,luminocity,velocity_factor,velocity,distance,object_distance,always_visible_distance)
 end
 
 --======== luminosity extra ====================
@@ -536,6 +660,10 @@ local function purge_stale_memory(tg)
 			end
 			if not next(inner) then vision_memory[nid] = nil end
 		end
+	end
+
+	for id in pairs(det_start) do
+		if not (level and level.object_by_id(id)) then det_start[id] = nil end
 	end
 
 	-- Prune stale visibility meters (NPCs dead or gone from online sphere for > 30s)
@@ -693,6 +821,7 @@ function npc_on_before_hit(npc,shit,bone_id,flags)
 			local tg = time_global()
 			marked[npc:id()] = tg + MARK_DURATION        -- Mark the hit NPC (expires; refreshed by a new unseen hit)
 			stealth_log.log(string.format("Unseen hit on NPC %d (%s): marked with full alert for %ds", npc:id(), npc:character_name() or npc:name(), MARK_DURATION / 1000), "DANGER")
+			stealth_log.count("unseen_hits")
 			local squad = get_object_squad(npc)          -- Their squad
 			if squad and squad.commander_id then
 				for m in squad:squad_members() do        -- Mark every online squad member
@@ -710,6 +839,7 @@ end
 function on_game_start()
 	-- Populate the MCM settings cache on game start and register for changes
 	update_mcm_cache()
+	stealth_log.add_stats_provider("vision", vision_stats)
 	RegisterScriptCallback("on_option_change", update_mcm_cache)
 
 	-- Register all engine callbacks for this module

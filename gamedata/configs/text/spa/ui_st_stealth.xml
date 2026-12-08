@@ -76,34 +76,24 @@
 	</string>
 
 	<string id="ui_mcm_stealth_icon">
-		<text>Icono</text>
+		<text>Panel de sigilo</text>
 	</string>
 	<string id="ui_mcm_stealth_icon_desc">
-		<text>Icono de luminosidad. (Muestra la luz que incide sobre el personaje)</text>
+		<text>Muestra el panel de sigilo: línea de estado (oculto / sospecha / buscando / descubierto), medidor de visibilidad (cuánta luz te da; ámbar con la linterna encendida) y medidor de ruido.</text>
 	</string>
 
-	<string id="ui_mcm_stealth_icon_type">
-		<text>Tipo de icono</text>
-	</string>
-	<string id="ui_mcm_stealth_icon_type_desc">
-		<text>1) "Indicador de luz" muestra la cantidad de luz que incide sobre el jugador. \n \n
-			2) "Vision de NPC" muestra como el NPC (con el valor de vision mas alto sobre ti) ve al jugador: \n
-			- Icono blanco: NPC en estado normal y no te ve; \n
-			- Icono amarillo: NPC en combate/peligro (vision mejorada) y no te ve; \n
-			- Icono rojo: el NPC te ve.</text>
-	</string>
 
 	<string id="ui_mcm_stealth_icon_x">
-		<text>Posicion del icono X</text>
+		<text>Posición X del panel</text>
 	</string>
 	<string id="ui_mcm_stealth_icon_x_desc">
-		<text>Posicion horizontal del icono de sigilo en pantalla (0 a 1000). \n \n Predeterminado: 970</text>
+		<text>Posición horizontal del panel de sigilo (borde izquierdo, de 0 a 1000). \n \n Por defecto: 840</text>
 	</string>
 	<string id="ui_mcm_stealth_icon_y">
-		<text>Posicion del icono Y</text>
+		<text>Posición Y del panel</text>
 	</string>
 	<string id="ui_mcm_stealth_icon_y_desc">
-		<text>Posicion vertical del icono de sigilo en pantalla (0 a 1000). \n \n Predeterminado: 650</text>
+		<text>Posición vertical del panel de sigilo (borde superior, de 0 a 768). \n \n Por defecto: 650</text>
 	</string>
 
 	<string id="ui_mcm_stealth_nvg_val">
@@ -144,6 +134,22 @@
 		<text>Escribe un archivo de registro dedicado (logs/stealth_overhaul.log) con los eventos de deteccion y ruido. Util para depurar.</text>
 	</string>
 
+	<string id="ui_mcm_stealth_log_stats">
+		<text>Telemetría en el log (STATS)</text>
+	</string>
+
+	<string id="ui_mcm_stealth_log_stats_desc">
+		<text>Añade cada cierto tiempo un bloque STATS a stealth_overhaul.log: FPS, estado del jugador (agachado, luz, ruido), tiempos del gancho de visión (time_delta/time_quant), medidores de detección y contadores de eventos. Actívalo cuando envíes logs al autor del mod.</text>
+	</string>
+
+	<string id="ui_mcm_stealth_log_stats_interval">
+		<text>Intervalo de telemetría (segundos)</text>
+	</string>
+
+	<string id="ui_mcm_stealth_log_stats_interval_desc">
+		<text>Segundos entre dos bloques STATS en el log.</text>
+	</string>
+
 	<string id="ui_mcm_stealth_noise">
 		<text>Ruido de pasos</text>
 	</string>
@@ -152,10 +158,10 @@
 	</string>
 
 	<string id="ui_mcm_stealth_noise_bar">
-		<text>Barra de ruido</text>
+		<text>Medidor de ruido</text>
 	</string>
 	<string id="ui_mcm_stealth_noise_bar_desc">
-		<text>Muestra la barra azul de nivel de ruido bajo el icono del HUD. Desactiva para ocultarla sin apagar el sistema de ruido.</text>
+		<text>Muestra el medidor de ruido en el panel de sigilo. La pequeña marca de debajo es la distancia del hostil más cercano: cuando tu ruido la alcanza, ese NPC te oye (ámbar; rojo = alerta alta).</text>
 	</string>
 
 	<string id="ui_mcm_stealth_noise_bar_key">
@@ -272,6 +278,43 @@
 	</string>
 	<string id="ui_mcm_stealth_at_disclosure_gate_desc">
 		<text>Con xlibs instalado (AlifeTactics y otros mods Alife), un NPC solo recibe tu posicion mediante la revelacion de enemigos de xlibs si puede verte o ya esta combatiendo contigo. Evita que todo el escuadron sepa magicamente donde estas tras un golpe no visto. Desactiva para restaurar el comportamiento original.</text>
+	</string>
+
+	<string id="ui_mcm_stealth_hud_indicators">
+		<text>Indicadores de amenaza</text>
+	</string>
+	<string id="ui_mcm_stealth_hud_indicators_desc">
+		<text>Arcos alrededor de la mira que apuntan a cada NPC hostil que te está notando. El arco se llena a medida que sube su detección: blanco = te nota, ámbar = te busca, rojo = te ve.</text>
+	</string>
+	<string id="ui_mcm_stealth_hud_scale">
+		<text>Tamaño de la HUD</text>
+	</string>
+	<string id="ui_mcm_stealth_hud_scale_desc">
+		<text>Tamaño del panel de sigilo y del anillo de indicadores de amenaza.</text>
+	</string>
+	<string id="ui_mcm_stealth_hud_opacity">
+		<text>Opacidad de la HUD</text>
+	</string>
+	<string id="ui_mcm_stealth_hud_opacity_desc">
+		<text>Opacidad de toda la HUD de sigilo.</text>
+	</string>
+	<string id="ui_mcm_stealth_hud_autohide">
+		<text>Ocultar panel automáticamente</text>
+	</string>
+	<string id="ui_mcm_stealth_hud_autohide_desc">
+		<text>Desvanece el panel de sigilo tras unos segundos si estás oculto y no hay hostiles a menos de 60 m. Vuelve en cuanto pasa algo.</text>
+	</string>
+	<string id="ui_st_stealth_hud_hidden">
+		<text>OCULTO</text>
+	</string>
+	<string id="ui_st_stealth_hud_suspicious">
+		<text>SOSPECHA</text>
+	</string>
+	<string id="ui_st_stealth_hud_searching">
+		<text>BUSCANDO</text>
+	</string>
+	<string id="ui_st_stealth_hud_compromised">
+		<text>DESCUBIERTO</text>
 	</string>
 
 </string_table>

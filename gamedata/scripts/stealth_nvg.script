@@ -205,6 +205,7 @@ function npc_on_net_spawn(npc, se_obj)
 		end
 		local owns = rank_val > 0 and math.random() <= rank_val
 		stealth_nvg_ps[id] = owns  -- Remember the roll either way
+		if owns and stealth_log and stealth_log.count then stealth_log.count("nvg_owners_rolled") end
 		if owns and stealth_log and stealth_log.debug then
 			stealth_log.debug("NVG", "NPC %d (rank: %s) equipped with NVG", id, tostring(rank_name))
 		end
@@ -283,7 +284,7 @@ function pr(...)
 end
 
 function on_game_start()
-	RegisterScriptCallback("actor_on_update", actor_on_update)
+	RegisterScriptCallback("actor_on_update", stealth_log.guard("stealth_nvg.actor_on_update", actor_on_update))
 	RegisterScriptCallback("npc_on_net_spawn", npc_on_net_spawn)
 	RegisterScriptCallback("actor_on_first_update", actor_on_first_update)
 	RegisterScriptCallback("npc_on_death_callback", npc_on_death_callback)

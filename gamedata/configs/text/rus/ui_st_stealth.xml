@@ -68,34 +68,24 @@
 	</string>
 
 	<string id="ui_mcm_stealth_icon">
-		<text>Значок</text>
+		<text>Панель скрытности</text>
 	</string>
 	<string id="ui_mcm_stealth_icon_desc">
-		<text>Значок освещенности. (Отображает уровень освещенности персонажа)</text>
+		<text>Показывать панель скрытности: строка состояния (скрыт / подозрение / поиск / обнаружен), шкала заметности (насколько вы освещены; янтарная при включённом фонаре) и шкала шума.</text>
 	</string>
 
-	<string id="ui_mcm_stealth_icon_type">
-		<text>Тип значка</text>
-	</string>
-	<string id="ui_mcm_stealth_icon_type_desc">
-		<text>1) «Индикатор света» показывает уровень освещенности игрока. \n \n
-		2) «Обзор NPC» показывает, как игрока видит NPC (с наивысшим показателем обнаружения): \n
-		- Белый значок: NPC в обычном состоянии и не видит игрока; \n
-		- Желтый значок: NPC в состоянии боя/опасности (с повышенными параметрами зрения) и не видит игрока; \n
-		- Красный значок: NPC видит игрока.</text>
-	</string>
 
 	<string id="ui_mcm_stealth_icon_x">
-		<text>Положение иконки (X)</text>
+		<text>Позиция панели X</text>
 	</string>
 	<string id="ui_mcm_stealth_icon_x_desc">
-		<text>Положение иконки интерфейса по горизонтали (0 - 1000). \n \n По умолчанию: 970</text>
+		<text>Горизонтальная позиция панели скрытности (левый край, от 0 до 1000). \n \n По умолчанию: 840</text>
 	</string>
 	<string id="ui_mcm_stealth_icon_y">
-		<text>Положение иконки (Y)</text>
+		<text>Позиция панели Y</text>
 	</string>
 	<string id="ui_mcm_stealth_icon_y_desc">
-		<text>Положение иконки интерфейса по вертикали (0 - 1000). \n \n По умолчанию: 650</text>
+		<text>Вертикальная позиция панели скрытности (верхний край, от 0 до 768). \n \n По умолчанию: 650</text>
 	</string>
 
 	<string id="ui_mcm_stealth_nvg_val">
@@ -134,6 +124,22 @@
 		<text>Записывать отдельный файл журнала (logs/stealth_overhaul.log) с событиями обнаружения и шума. Полезно для отладки.</text>
 	</string>
 
+	<string id="ui_mcm_stealth_log_stats">
+		<text>Телеметрия в журнале (STATS)</text>
+	</string>
+
+	<string id="ui_mcm_stealth_log_stats_desc">
+		<text>Через заданный интервал добавляет в stealth_overhaul.log блок STATS: FPS, состояние игрока (присед, освещённость, шум), тайминги функции зрения (time_delta/time_quant), шкалы обнаружения и счётчики событий. Включите, когда отправляете журналы автору мода.</text>
+	</string>
+
+	<string id="ui_mcm_stealth_log_stats_interval">
+		<text>Интервал телеметрии (секунды)</text>
+	</string>
+
+	<string id="ui_mcm_stealth_log_stats_interval_desc">
+		<text>Количество секунд между двумя блоками STATS в журнале.</text>
+	</string>
+
 	<string id="ui_mcm_stealth_noise">
 		<text>Шум шагов</text>
 	</string>
@@ -145,7 +151,7 @@
 		<text>Шкала шума</text>
 	</string>
 	<string id="ui_mcm_stealth_noise_bar_desc">
-		<text>Показывает синюю шкалу уровня шума под иконкой HUD. Отключите, чтобы скрыть её, не выключая систему шума.</text>
+		<text>Показывать шкалу шума на панели скрытности. Маркер под ней — расстояние до ближайшего врага: когда ваш шум до него доходит, этот NPC вас слышит (янтарный; красный = высокая тревога).</text>
 	</string>
 
 	<string id="ui_mcm_stealth_noise_bar_key">
@@ -262,6 +268,43 @@
 	</string>
 	<string id="ui_mcm_stealth_at_disclosure_gate_desc">
 		<text>Если установлен xlibs (AlifeTactics и другие моды Alife), NPC узнаёт вашу позицию через раскрытие врага xlibs, только если видит вас или уже сражается с вами. Предотвращает «магическое» знание позиции всей группой после незамеченного попадания. Отключите, чтобы вернуть стандартное поведение.</text>
+	</string>
+
+	<string id="ui_mcm_stealth_hud_indicators">
+		<text>Индикаторы угрозы</text>
+	</string>
+	<string id="ui_mcm_stealth_hud_indicators_desc">
+		<text>Дуги вокруг прицела, указывающие на каждого враждебного NPC, который вас замечает. Дуга заполняется по мере роста обнаружения: белая = замечает, янтарная = ищет, красная = видит вас.</text>
+	</string>
+	<string id="ui_mcm_stealth_hud_scale">
+		<text>Размер интерфейса</text>
+	</string>
+	<string id="ui_mcm_stealth_hud_scale_desc">
+		<text>Размер панели скрытности и кольца индикаторов угрозы.</text>
+	</string>
+	<string id="ui_mcm_stealth_hud_opacity">
+		<text>Непрозрачность интерфейса</text>
+	</string>
+	<string id="ui_mcm_stealth_hud_opacity_desc">
+		<text>Непрозрачность всего интерфейса скрытности.</text>
+	</string>
+	<string id="ui_mcm_stealth_hud_autohide">
+		<text>Автоскрытие панели</text>
+	</string>
+	<string id="ui_mcm_stealth_hud_autohide_desc">
+		<text>Плавно скрывать панель через несколько секунд, если вы скрыты и в радиусе 60 м нет врагов. Панель вернётся, как только что-то произойдёт.</text>
+	</string>
+	<string id="ui_st_stealth_hud_hidden">
+		<text>СКРЫТ</text>
+	</string>
+	<string id="ui_st_stealth_hud_suspicious">
+		<text>ПОДОЗРЕНИЕ</text>
+	</string>
+	<string id="ui_st_stealth_hud_searching">
+		<text>ПОИСК</text>
+	</string>
+	<string id="ui_st_stealth_hud_compromised">
+		<text>ОБНАРУЖЕН</text>
 	</string>
 
 </string_table>

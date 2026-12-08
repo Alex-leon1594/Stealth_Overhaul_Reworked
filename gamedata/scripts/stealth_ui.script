@@ -1,177 +1,162 @@
--- Stealth Overhaul: detection meter and alert indicators
--- by xcvb
+-- Stealth Overhaul: detection model for the HUD
+-- by xcvb / Reworked
 --
--- Drives the "detection eye" (det_eye) widget from ui_light_gem.xml:
--- white = undetected, amber = suspicion/alarm, red = spotted.
--- It also watches monsters and raises alarm when one spots the actor.
+-- Runs every 100 ms (actor_on_update) and publishes what the HUD (stealth_hud.script) draws:
+--   threats[id]      = {meter 0..1, seen, combat, alert, dist}  for every relevant hostile stalker
+--   status           = 0 hidden, 1 suspicious, 2 searching, 3 compromised (with hysteresis)
+--   nearest_hostile  = distance (m) to the closest hostile stalker, or nil
+-- It also keeps the per-NPC detection meters decaying when the engine stops evaluating
+-- an NPC, and raises the monster alarm when a monster spots the actor.
+
+STATUS_HIDDEN, STATUS_SUSPICIOUS, STATUS_SEARCHING, STATUS_COMPROMISED = 0, 1, 2, 3
+
+threats = {}           -- id -> threat entry (read by stealth_hud)
+status = STATUS_HIDDEN -- Global stealth status (read by stealth_hud)
+nearest_hostile = nil  -- Distance in metres to the closest hostile stalker (nil = none within range)
+
+local THREAT_RANGE_SQR = 150 * 150  -- Hostile stalkers further than this are ignored by the HUD
+local SUSPICIOUS_MIN = 0.12         -- Meter fraction that turns the status to "suspicious"
+local HOLD_COMPROMISED = 2500       -- ms the "compromised" status is held after the last trigger
+local HOLD_SEARCHING = 1500         -- ms the "searching" status is held after the last trigger
 
 local last_update = 0      -- Timestamp (ms) of the last update, used for throttling
-local see_timer = 0        -- Timestamp (ms) of the last line-of-sight (see()) pass, used for throttling
-local seen_any = false     -- Cached "any stalker has line of sight on the actor" from the last see() pass
-local monster_seen = {}    -- Table mapping monster id -> true while it has the actor in sight
+local see_timer = 0        -- Timestamp (ms) of the last line-of-sight (see()) pass
+local seen_by = {}         -- id -> true while that NPC sees the actor (refreshed every 200 ms)
+local monster_seen = {}    -- monster id -> true while it has the actor in sight
 local calm_last = {}       -- Per-NPC timestamp of the last calm-down step (exponential decay clock)
-local last_eye_state = ""  -- Last logged eye state (white/amber/red) to log only transitions
+local compromised_until = 0
+local searching_until = 0
+local last_logged_status = nil
 
--- Cached MCM settings for performance
 local cfg = {}
 local function update_mcm_cache()
-	cfg.icon = stealth_mcm.get_config("icon")
 	cfg.monster_alarm_radius = stealth_mcm.get_config("monster_alarm_radius")
 	cfg.monster_alarm_dur = stealth_mcm.get_config("monster_alarm_dur")
 end
 
-local alive = stealth_util.alive                          -- Shared safe alive check (stealth_util.script)
+local alive = stealth_util.alive
+local is_hostile_to_actor = stealth_util.is_hostile_to_actor
 
-local is_hostile_to_actor = stealth_util.is_hostile_to_actor  -- Shared hostility check (stealth_util.script)
+local STATUS_NAMES = {[0] = "hidden", "suspicious", "searching", "compromised"}
 
-local det_eye  -- The eye widget instance (created lazily by ensure_hud)
+local function is_relevant_hostile(obj, actor_id)
+	return IsStalker(obj) and obj:id() ~= actor_id and is_hostile_to_actor(obj)
+		and not (xr_combat_ignore and xr_combat_ignore.is_peaceful_npc and xr_combat_ignore.is_peaceful_npc(obj))
+end
 
-local function ensure_hud()
-	-- Create the eye widget once and attach it to the HUD
-	if det_eye then return true end  -- Already created -> nothing to do
-
-	local hud = get_hud()                             -- The global HUD object
-	local cs = hud:GetCustomStatic("mp_warm_up")      -- Try to reuse an existing engine custom static as our host
-	local xml = CScriptXmlInit()                      -- XML initializer helper
-	xml:ParseFile("ui_light_gem.xml")                 -- Load the HUD layout file
-
-	if cs == nil then
-		hud:AddCustomStatic("mp_warm_up", true)       -- Static does not exist yet -> create it
-		cs = hud:GetCustomStatic("mp_warm_up")        -- Fetch it again
-		if not cs then return false end              -- Creation failed -> abort (we'll retry next update)
-		local w = cs:wnd()                            -- Get the static's underlying window
-		local pos = w:GetWndPos()                     -- Read its current position
-		if pos.x ~= 0 then
-			pos.x = 0                                 -- Reset the static position to the screen origin
-			pos.y = 0
-			w:SetWndPos(pos)                          -- Apply the reset position
-		end
+local function decay_meter(id, tg)
+	-- The engine stopped evaluating this NPC (out of range / lost interest):
+	-- calm the meter down along the same ease-out curve as visual_memory_manager.
+	local last_eval = visual_memory_manager.vis_last[id]
+	if last_eval and tg - last_eval > 250 then
+		local dt = (tg - (calm_last[id] or last_eval)) * 0.001
+		calm_last[id] = tg
+		local acc = (visual_memory_manager.vis_acc[id] or 0) * 0.5 ^ (dt / 2.5)  -- Halve every 2.5 s
+		visual_memory_manager.vis_acc[id] = acc > 0 and acc or 0
+	else
+		calm_last[id] = nil
 	end
-
-	local ok1 = pcall(function() det_eye = xml:InitStatic("det_eye", cs:wnd()) end)  -- Create the eye as a child of the static
-	if not ok1 then det_eye = nil end                -- On failure keep nil so we retry next frame
-	return det_eye ~= nil                            -- Success only when the eye widget exists
 end
 
 function stealth_ui_update()
-	-- Called every actor update (game tick); refreshes the eye's state and colour
-	local tg = time_global()                          -- Current engine time in ms
-	if tg - last_update < 100 then return end        -- Throttle: run at most every 100 ms
-	last_update = tg                                  -- Remember when we last ran
+	local tg = time_global()
+	if tg - last_update < 100 then return end
+	last_update = tg
 
-	local actor = db.actor -- Cache db.actor for repeated access
-	if not (actor and alive(actor)) then return end  -- No actor -> nothing to do
-	if not ensure_hud() then return end                     -- Eye not available -> try again later
-
-	if det_eye then det_eye:Show(cfg.icon) end            -- Toggle eye visibility
-
-	local ap = db.actor:position()                    -- Actor's current position
-	local det = 0                                     -- Highest detection fraction (0..1) among stalkers
-	local spotted = seen_any                          -- Line-of-sight state cached from the last see() pass
-	local amber = false                               -- True when any stalker is alarmed/suspicious
-
-	-- Expensive line-of-sight checks (see()) run at most every 200 ms; the cheap
-	-- decay/meter math below still runs on every tick. Halves the see() load.
-	local see_ok = false                              -- False this tick -> reuse the cached spotted value
-	if tg - see_timer >= 200 then
-		see_timer = tg                                -- Remember when we last ran a see() pass
-		see_ok = true                                 -- Run the full checks this tick
-		spotted = false                               -- Recompute the line-of-sight state from scratch
+	local actor = db.actor
+	if not (actor and alive(actor)) then
+		threats, status, nearest_hostile = {}, STATUS_HIDDEN, nil
+		return
 	end
 
-	local AC_ID = actor:id() -- Cache actor ID for comparison
+	local see_pass = tg - see_timer >= 200  -- see() is the expensive part: refresh it 5x per second
+	if see_pass then see_timer = tg end
 
-	local to_remove_from_online_npcs = {} -- Collect IDs to remove after iteration
+	local ap = actor:position()
+	local actor_id = actor:id()
+	local vis_acc = visual_memory_manager.vis_acc
+	local alarm_boost = visual_memory_manager.alarm_boost
+	local monster_radius = cfg.monster_alarm_radius
+	local monster_dur = cfg.monster_alarm_dur
 
-	-- --- Combined NPC detection and monster alert pass -------------------
-	local monster_radius = cfg.monster_alarm_radius  -- MCM: alert radius when a monster spots the actor (0 = off)
-	local monster_dur = cfg.monster_alarm_dur        -- MCM: alarm duration
+	local new_threats = {}
+	local nearest_d2 = nil
+	local max_meter = 0
+	local any_seen, any_alert = false, false
+	local dead = {}
 
-	for id in pairs(stealth_noise.online_npcs) do     -- Loop over every tracked NPC id
-		local obj = level.object_by_id(id)            -- Resolve the NPC object by id
-
+	for id in pairs(stealth_noise.online_npcs) do
+		local obj = level.object_by_id(id)
 		if not obj or not alive(obj) then
-			table.insert(to_remove_from_online_npcs, id) -- Mark for removal from online_npcs
-			if monster_seen[id] then
-				monster_seen[id] = nil -- Also remove from monster_seen if it was a monster
-			end
-		else
-			if IsStalker(obj) and obj:id() ~= AC_ID and is_hostile_to_actor(obj) and not (xr_combat_ignore and xr_combat_ignore.is_peaceful_npc and xr_combat_ignore.is_peaceful_npc(obj)) then  -- Relevant hostile stalker
-				local last_eval = visual_memory_manager.vis_last[id]  -- When this NPC last evaluated the actor
-				if last_eval and tg - last_eval > 250 then
-					-- The NPC is no longer being evaluated (left range / lost interest):
-					-- calm the meter down along the same exponential ease-out curve.
-					local dt = (tg - (calm_last[id] or last_eval)) * 0.001  -- Seconds since the last decay step
-					calm_last[id] = tg                                     -- Remember this step
-					local keep = 0.5 ^ (dt / 2.5)                           -- Halve the value every 2.5 s
-					local acc = (visual_memory_manager.vis_acc[id] or 0) * keep  -- Apply the decay
-					if acc < 0 then acc = 0 end                            -- Never go negative
-					visual_memory_manager.vis_acc[id] = acc                -- Write the decayed value back
-				else
-					calm_last[id] = nil                                    -- Being evaluated again -> reset the decay clock
-				end
+			dead[#dead + 1] = id
+			monster_seen[id], seen_by[id] = nil, nil
+		elseif is_relevant_hostile(obj, actor_id) then
+			decay_meter(id, tg)
+			local d2 = obj:position():distance_to_sqr(ap)
+			if d2 < THREAT_RANGE_SQR then
+				if not nearest_d2 or d2 < nearest_d2 then nearest_d2 = d2 end
+				if see_pass then seen_by[id] = obj:see(actor) or nil end
+				local seen = seen_by[id] == true
+				local enemy = obj:best_enemy()
+				local combat = enemy ~= nil and enemy:id() == actor_id
+				local thr = obj:visibility_threshold() or 35
+				local meter = seen and 1 or clamp((vis_acc[id] or 0) / (thr > 0 and thr or 35), 0, 1)
+				local st = db.storage[id]
+				local vma = alarm_boost[id]
+				local alert = (vma and vma > tg) or stealth_noise.is_suspect(obj) or (st and st.danger_flag) or false
 
-				if obj:position():distance_to_sqr(ap) < 22500 then  -- NPC within 150 m of the actor
-					if see_ok and obj:see(actor) then -- Use cached actor
-						spotted = true                            -- Direct line of sight -> spotted state
-					else
-						local acc = visual_memory_manager.vis_acc[id] or 0  -- Current accumulated visibility
-						local thr = obj:visibility_threshold() or 35        -- This NPC's threshold
-						local m = clamp(acc / thr, 0, 1)                    -- Detection fraction 0..1
-						if m > det then det = m end                        -- Track the strongest value
-						local vma = visual_memory_manager.alarm_boost[id]  -- Alarm boost deadline for this NPC
-						if (vma and vma > tg) or stealth_noise.is_suspect(obj) then  -- Alarmed or actively investigating?
-							amber = true                                  -- -> amber (suspicion) state
-						end
-					end
+				if meter > max_meter then max_meter = meter end
+				if seen or combat then any_seen = true end
+				if alert then any_alert = true end
+				if meter >= 0.03 or seen or combat or alert then
+					new_threats[id] = {meter = meter, seen = seen, combat = combat, alert = alert, dist = math.sqrt(d2)}
 				end
-			elseif IsMonster(obj) and obj:id() ~= AC_ID then  -- Relevant monster
-				if see_ok then
-					local sees = obj:see(actor)            -- Does the monster see the actor right now?
-					if sees and not monster_seen[id] then
-						monster_seen[id] = true               -- New sighting -> remember it
-						if monster_radius > 0 then
-							stealth_noise.alarm_nearby(obj, monster_radius, monster_dur)  -- Alert nearby NPCs (radius/duration from MCM)
-						end
-					elseif not sees then
-						monster_seen[id] = nil                -- Lost sight -> forget it
-					end
+			else
+				seen_by[id] = nil
+			end
+		elseif IsMonster(obj) and see_pass then
+			local sees = obj:see(actor)
+			if sees and not monster_seen[id] then
+				monster_seen[id] = true
+				if monster_radius > 0 then
+					stealth_noise.alarm_nearby(obj, monster_radius, monster_dur)  -- Alert nearby NPCs
 				end
+			elseif not sees then
+				monster_seen[id] = nil
 			end
 		end
 	end
-	
-	-- Remove NPCs that are no longer alive or valid from the online_npcs registry
-	for _, id in ipairs(to_remove_from_online_npcs) do
-		stealth_noise.remove_from_registry(id)  -- Use the public API instead of touching the table directly
+
+	for _, id in ipairs(dead) do
+		stealth_noise.remove_from_registry(id)
 	end
 
-	if see_ok then seen_any = spotted end              -- Cache the fresh see() result for the next tick
+	threats = new_threats
+	nearest_hostile = nearest_d2 and math.sqrt(nearest_d2) or nil
 
-	-- --- Colour the eye --------------------------------------------------
-	local r, g, b
-	local eye_state
-	if spotted then
-		r, g, b = 255, 70, 60                          -- Red: actor is seen
-		eye_state = "red"
-	elseif amber then
-		r, g, b = 255, 200, 70                         -- Amber: suspicion / alarm
-		eye_state = "amber"
+	-- Global status with hysteresis so the label does not flicker
+	if any_seen then compromised_until = tg + HOLD_COMPROMISED end
+	if any_alert then searching_until = tg + HOLD_SEARCHING end
+	if tg < compromised_until then
+		status = STATUS_COMPROMISED
+	elseif tg < searching_until then
+		status = STATUS_SEARCHING
+	elseif max_meter >= SUSPICIOUS_MIN then
+		status = STATUS_SUSPICIOUS
 	else
-		local lum = 120 + det * 135                    -- White-ish, brighter with higher detection
-		r, g, b = lum, lum, lum                        -- Grayscale 120..255
-		eye_state = "white"
+		status = STATUS_HIDDEN
 	end
-	if eye_state ~= last_eye_state then
-		last_eye_state = eye_state                     -- Log only state transitions
-		stealth_log.log(string.format("Detection eye transitioned to '%s' (accumulated meter: %.0f%%)", eye_state, det * 100), "HUD")
+
+	if status ~= last_logged_status then
+		last_logged_status = status
+		stealth_log.count("hud_" .. STATUS_NAMES[status])
+		stealth_log.log(string.format("HUD status: %s (strongest meter %.0f%%, nearest hostile %s)", STATUS_NAMES[status], max_meter * 100,
+			nearest_hostile and string.format("%.1f m", nearest_hostile) or "none"), "HUD")
 	end
-	det_eye:SetTextureColor(GetARGB(255, r, g, b))     -- Apply the colour to the eye texture
 end
 
 function on_game_start()
-	-- Populate the MCM settings cache on game start and register for changes
 	update_mcm_cache()
 	RegisterScriptCallback("on_option_change", update_mcm_cache)
-	RegisterScriptCallback("actor_on_update", stealth_ui_update)  -- Run our update every actor tick
+	RegisterScriptCallback("actor_on_update", stealth_log.guard("stealth_ui.stealth_ui_update", stealth_ui_update))
 end
