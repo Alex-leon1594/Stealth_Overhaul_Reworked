@@ -436,7 +436,7 @@ local function script_action_danger_scripted(npc,st)
 	elseif (st.stage == 2) then
 		if (npc:level_vertex_id() == st.lvid) then
 			local tg = time_global()
-			st.__dtimer = not st.__dtimer and tg + math_random(5000,15000) or st.__dtimer
+			st.__dtimer = tonumber(st.__dtimer) or (tg + math_random(5000,15000))  -- Shared with AT's danger action: never trust the type
 			if (tg > st.__dtimer) then 
 				st.stage = 1
 				return
@@ -529,7 +529,7 @@ local function script_action_danger_corpse(npc,st,bd,best_danger_object,dependen
 	local killer = dependent_object or dst and dst.death_by_id and (db.storage[dst.death_by_id] and db.storage[dst.death_by_id].object or level.object_by_id(dst.death_by_id))
 
 	-- force hostile to killer
-	if (st.stage >= 4 and killer and killer:id() == AC_ID and killer:alive() and npc:relation(killer) < game_object.enemy and npc:see(killer)) then
+	if ((tonumber(st.stage) or 0) >= 4 and killer and killer:id() == AC_ID and killer:alive() and npc:relation(killer) < game_object.enemy and npc:see(killer)) then
 		local squad = get_object_squad(npc)
 		if (squad) then
 			for k in squad:squad_members() do
@@ -555,13 +555,13 @@ local function script_action_danger_corpse(npc,st,bd,best_danger_object,dependen
 
 		st.stage = 2
 	elseif (st.stage == 2) then
-		if not (st.rnd and  st.lvid) then
+		if not (tonumber(st.rnd) and st.lvid) then
 			st.stage = 1
 			return 
 		end 
 		
 		local dist = bdo and bdo:position():distance_to_sqr(npc:position()) or 0
-		if (st.lvid == npc:level_vertex_id() or dist <= st.rnd) then
+		if (st.lvid == npc:level_vertex_id() or dist <= tonumber(st.rnd)) then
 			local rnd = math_random(100)
 			if (rnd <= 33) then
 				xr_sound.set_sound_play(npc:id(),"search")
@@ -581,7 +581,7 @@ local function script_action_danger_corpse(npc,st,bd,best_danger_object,dependen
 		st.lvid = utils_obj.send_to_nearest_accessible_vertex(npc,st.lvid)
 		state_mgr.set_state(npc,"assault",nil,nil,{look_position = dst and dst.killer_last_known_position})
 	elseif (st.stage == 3) then
-		if (st.dtimer and time_global() < st.dtimer) then
+		if (tonumber(st.dtimer) and time_global() < tonumber(st.dtimer)) then
 			return
 		end
 
@@ -622,7 +622,7 @@ local function script_action_danger_corpse(npc,st,bd,best_danger_object,dependen
 		end
 		st.lvid = utils_obj.send_to_nearest_accessible_vertex(npc,st.lvid)
 	elseif (st.stage == 5) then
-		if (st.dtimer and time_global() < st.dtimer) then
+		if (tonumber(st.dtimer) and time_global() < tonumber(st.dtimer)) then
 			return
 		end
 		st.lvid = nil
@@ -673,7 +673,7 @@ local function script_action_danger_attacked(npc,st,bd,best_danger_object,depend
 		end
 		st.lvid = utils_obj.send_to_nearest_accessible_vertex(npc,st.lvid)
 	elseif (st.stage == 3) then
-		if (st.dtimer and tg < st.dtimer) then
+		if (tonumber(st.dtimer) and tg < tonumber(st.dtimer)) then
 			state_mgr.set_state(npc,"threat_danger",nil,nil,{look_position = st.last_pos})
 			return
 		end
@@ -803,8 +803,8 @@ end
 
 function position_node:select_best_vertex_id(object,dir,lvid,min_dist,max_dist,find_furthest)
 	local close
-	min_dist = min_dist and (min_dist <= max_dist and min_dist or max_dist) or 10
-	max_dist = max_dist and (max_dist >= min_dist and max_dist or min_dist) or 30
+	min_dist, max_dist = tonumber(min_dist) or 10, tonumber(max_dist) or 30
+	if min_dist > max_dist then min_dist, max_dist = max_dist, min_dist end
 	for i=1, #self.node do
 		local direction = vector_rotate_y(vec_set(dir), math_random(-180,180))
 

@@ -59,11 +59,27 @@ function get_config(key)
 	-- Fetch a config value: from MCM when present, otherwise from the defaults table.
 	-- ui_mcm.get() can return nil when its options tree is not registered yet;
 	-- in that case fall back to the built-in default instead of returning nil.
+	-- The value is also coerced to the type of its default: axr_options.ltx can hold a
+	-- value of another type (an option that changed type between versions, a hand-edited
+	-- file, another mod's bug), and callers compare numeric options with numbers
+	-- ("attempt to compare boolean with number" otherwise).
+	local def = defaults[key]
 	if ui_mcm then
 		local v = ui_mcm.get("stealth/" .. key)
-		if v ~= nil then return v end
+		if v ~= nil then
+			local td = type(def)
+			if td == "number" then
+				return tonumber(v) or def
+			elseif td == "boolean" then
+				if type(v) == "boolean" then return v end
+				if v == "true" or v == 1 then return true end
+				if v == "false" or v == 0 then return false end
+				return def
+			end
+			return v
+		end
 	end
-	return defaults[key]
+	return def
 end
 
 function get_all_config()

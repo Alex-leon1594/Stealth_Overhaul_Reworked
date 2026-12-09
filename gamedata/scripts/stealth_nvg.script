@@ -172,7 +172,7 @@ if sr_light and sr_light.check_light then
 		local tg = time_global()
 		if not (st) then return end
 
-		if (st and st.srlight_timer and tg < st.srlight_timer) then
+		if (st and tonumber(st.srlight_timer) and tg < tonumber(st.srlight_timer)) then
 			return
 		end
 		st.srlight_timer = tg + 2000 + math.random(100)
