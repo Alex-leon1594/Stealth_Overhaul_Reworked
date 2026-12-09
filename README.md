@@ -1,4 +1,4 @@
-# Stealth_Overhaul_Reworked
+# Stealth_Overhaul_Reworked_v5.23
 
 Complete stealth overhaul for **STALKER Anomaly** (GAMMA-compatible).
 Based on the classic addon **«Stealth 2.0.1»** (by xcvb), extended with a full package of new stealth mechanics: noise, detection feedback, silent takedowns and a redesigned detection formula.
@@ -132,6 +132,7 @@ gamedata/scripts/
 ├── stealth_meet.script           Optional: whole neutral squads react to a drawn weapon (wraps xr_meet.init_meet)
 ├── stealth_nvg.script            NPC NVG system (rank-gated, eye dot particle, headlamp off)
 ├── stealth_compat.script         Load-time check: replaced scripts/texts, original addon still active
+├── camp_lum.script               Safety stub: keeps older visual_memory_manager copies (Atmospherics, Stealth Crash Fix) from crashing
 ├── visual_memory_manager.script  Core detection formula (overrides Stealth 2.0.1), campfire lighting
 ├── trans_outfit.script           Empty stub for `timer_trans` (bind_stalker compatibility)
 ├── xr_danger.script              Danger system, actor-related dangers
@@ -176,7 +177,7 @@ The mod checks this at load time and warns you on screen (see Installation), but
 
 | Mod | Shared file | If it wins |
 |---|---|---|
-| *290- Atmospherics Shaders Weathers and Reshade* (Hippobot, GAMMA) | `visual_memory_manager.script` | This mod's whole vision system is replaced by an old one. |
+| *290- Atmospherics Shaders Weathers and Reshade* (Hippobot, GAMMA) | `visual_memory_manager.script` | This mod's whole vision system is replaced by an old one. Before v5.37, with the original addon disabled, loading a save crashed with `visual_memory_manager.script:54: attempt to index global 'camp_lum' (a nil value)`. |
 | *NPC's can't see through foliage 1.8.2 DLTX* | `visual_memory_manager.script` | Same. The foliage blocking itself works through DLTX configs and keeps working. |
 | *G.A.M.M.A. AI Rework* | `xr_danger.script` | Hidden corpses, noise investigations and AT integration stop working. |
 | *Anti-Lag for GAMMA* | `xr_combat_ignore.script` | Peaceful-NPC protection and safe zones are lost (its optimization is already built in here). |
@@ -222,6 +223,16 @@ When reporting a problem, attach `stealth_overhaul.log` together with the engine
 - Outfit noise stats are read from the `noise_k` line in the outfit section (add it to any outfit to make it quieter/louder).
 
 ## Changelog
+
+### 2026-12-08 — v5.37: no more `camp_lum` crash with a wrong load order
+
+- **Fixed a crash on loading a save:**
+  `visual_memory_manager.script:54: attempt to index global 'camp_lum' (a nil value)`.
+  - Several mods still ship the original addon's `visual_memory_manager.script`, which reads `camp_lum.luminocity_inc` on every vision check. GAMMA's *290- Atmospherics Shaders Weathers and Reshade* is one, *G.A.M.M.A. Stealth Crash Fix* another.
+  - `camp_lum.script` only existed in the original Stealth Overhaul. When a player disabled that addon, as the installation steps say, while Atmospherics kept a higher MO2 priority than this mod, the old copy ran and crashed.
+- **New `camp_lum.script` safety stub** (`luminocity_inc = 0`). The old copy no longer crashes, and the compatibility check then tells the player on screen that `visual_memory_manager.script` is replaced and how to fix the load order. Reproduced with Atmospherics' own script: it crashes without the stub and returns a normal value with it.
+- **The original addon is now detected** by `light_gem_mcm.script`, or by a `camp_lum` that lacks this mod's marker.
+- Tests: 155 checks.
 
 ### 2026-12-08 — v5.36: compatibility check
 

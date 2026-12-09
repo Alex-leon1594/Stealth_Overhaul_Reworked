@@ -17,9 +17,11 @@ OWN_SCRIPTS = {
 	"stealth_takedown", "stealth_ui", "stealth_util",
 }
 
--- Files shipped only by the original Stealth Overhaul (xcvb), which this mod replaces. Its light
--- gem draws on top of our HUD and its scripts fight ours: it must be disabled.
-ORIGINAL_ADDON_FILES = { "light_gem_mcm.script", "camp_lum.script" }
+-- File shipped only by the original Stealth Overhaul (xcvb), which this mod replaces. Its light
+-- gem draws on top of our HUD and its scripts fight ours: it must be disabled. The original also
+-- ships camp_lum.script; this mod has its own (a safety stub, see camp_lum.script), so a camp_lum
+-- without our marker means the original addon wins over this mod.
+ORIGINAL_ADDON_FILES = { "light_gem_mcm.script" }
 
 -- A text id added by a recent version: when it does not translate, another mod's
 -- ui_st_stealth.xml (a translation pack, an older Stealth) overrides ours.
@@ -54,6 +56,10 @@ local function original_addon_files()
 	for _, f in ipairs(ORIGINAL_ADDON_FILES) do
 		local ok, found = pcall(fs.exist, fs, "$game_scripts$", f)
 		if ok and found ~= nil and found ~= false and found ~= 0 then out[#out + 1] = f end
+	end
+	local ok, cl = pcall(function() return _G.camp_lum end)
+	if ok and type(cl) == "table" and rawget(cl, "STEALTH_REWORKED") ~= true then
+		out[#out + 1] = "camp_lum.script"
 	end
 	return out
 end

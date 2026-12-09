@@ -1,0 +1,15 @@
+-- Stealth Overhaul Reworked: safety stub for camp_lum
+--
+-- camp_lum.script belonged to the original Stealth Overhaul (xcvb), which this mod replaces
+-- (this mod lights NPCs near campfires inside its own visual_memory_manager.script).
+-- Older copies of visual_memory_manager.script still ship in other mods (GAMMA's
+-- "290- Atmospherics Shaders Weathers and Reshade", "G.A.M.M.A. Stealth Crash Fix") and read
+-- camp_lum.luminocity_inc on every vision check. When one of those has a higher MO2 priority than
+-- this mod and the original addon is disabled, camp_lum is missing and the game crashes on load:
+--   visual_memory_manager.script:54: attempt to index global 'camp_lum' (a nil value)
+-- This stub keeps that copy from crashing; stealth_compat.script then tells the player that
+-- visual_memory_manager.script is replaced and how to fix the load order.
+
+STEALTH_REWORKED = true  -- Marker checked by stealth_compat.script (this file is Stealth Overhaul Reworked's own)
+
+luminocity_inc = 0  -- Read by the old visual_memory_manager.script only; this mod's own does not use it
