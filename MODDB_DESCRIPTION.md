@@ -79,7 +79,8 @@ A few seconds after a save loads, the mod checks its own files. If another mod r
 
 ### Latest updates
 
-- **v5.40:** fixed a crash in `xr_danger.script` with AlifeTactics, the guards of the scientists' bunker near Yanov fight mutants again instead of letting them attack, and the threat indicators are smaller and more transparent, with a worn look (all adjustable in MCM).
+- **v5.40:** fixed a crash in `xr_danger.script` with AlifeTactics, and the same kind of crash is now prevented in every script.
+- **v5.39:** the guards of the scientists' bunker near Yanov fight mutants again instead of letting them attack, and the threat indicators are smaller and more transparent, with a worn look (all adjustable in MCM).
 - **v5.38:** the log explains instant detections (an NPC you hit unseen finds you at once).
 - **v5.37:** no crash on loading a save when another mod's old vision script wins the load order.
 - **v5.36:** compatibility check with an on-screen message.
@@ -168,7 +169,8 @@ Unos segundos después de cargar una partida, el mod comprueba sus propios archi
 
 ### Últimas actualizaciones
 
-- **v5.40:** se corrige un cierre del juego en `xr_danger.script` con AlifeTactics, los guardias del búnker de los científicos cerca de Yanov vuelven a pelear contra los mutantes en lugar de dejarse atacar, y los indicadores de amenaza son más pequeños y transparentes, con aspecto desgastado (todo ajustable en el MCM).
+- **v5.40:** se corrige un cierre del juego en `xr_danger.script` con AlifeTactics, y ese tipo de cierre queda prevenido en todos los scripts.
+- **v5.39:** los guardias del búnker de los científicos cerca de Yanov vuelven a pelear contra los mutantes en lugar de dejarse atacar, y los indicadores de amenaza son más pequeños y transparentes, con aspecto desgastado (todo ajustable en el MCM).
 - **v5.38:** el log explica las detecciones instantáneas (un NPC al que hieres sin ser visto te encuentra al momento).
 - **v5.37:** ya no se cierra el juego al cargar una partida cuando el script de visión antiguo de otro mod gana en el orden de carga.
 - **v5.36:** comprobación de compatibilidad con aviso en pantalla.
@@ -257,7 +259,8 @@ El changelog completo está en el README incluido con el mod.
 
 ### Последние обновления
 
-- **v5.40:** исправлен вылет в `xr_danger.script` при AlifeTactics, охрана бункера учёных возле Янова снова сражается с мутантами, а не позволяет им нападать, а индикаторы угрозы стали меньше и прозрачнее, с потёртым видом (всё настраивается в MCM).
+- **v5.40:** исправлен вылет в `xr_danger.script` при AlifeTactics; такой же вылет теперь предотвращён во всех скриптах.
+- **v5.39:** охрана бункера учёных возле Янова снова сражается с мутантами, а не позволяет им нападать, а индикаторы угрозы стали меньше и прозрачнее, с потёртым видом (всё настраивается в MCM).
 - **v5.38:** лог объясняет мгновенные обнаружения (NPC, которого вы ранили незамеченным, сразу находит вас).
 - **v5.37:** игра больше не вылетает при загрузке сохранения, если в порядке загрузки побеждает старый скрипт зрения из другого мода.
 - **v5.36:** проверка совместимости с сообщением на экране.

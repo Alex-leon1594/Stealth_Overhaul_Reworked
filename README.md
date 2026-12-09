@@ -236,7 +236,7 @@ When reporting a problem, attach `stealth_overhaul.log` together with the engine
 
 ## Changelog
 
-### 2026-12-09 — v5.40: base guards fight mutants again, danger crash fix, subtler threat indicators
+### 2026-12-09 — v5.40: danger crash fix
 
 - **Fixed a crash to desktop: `xr_danger.script:319: attempt to compare boolean with number` in `eval_danger`.**
   - Cause: AlifeTactics replaces `xr_danger.get_danger_time` with its own version, which returns the engine's danger time as is. The engine can give `false` there, and this mod compared the value with a number. Every version since v5.19 could crash this way with AlifeTactics.
@@ -244,6 +244,9 @@ When reporting a problem, attach `stealth_overhaul.log` together with the engine
 - **Same kind of crash prevented elsewhere** (review of every script):
   - MCM values are now converted to the type of their default. A stored value of the wrong type (an option that changed type between versions, a hand-edited `axr_options.ltx`) can no longer reach a comparison such as the NVG check.
   - The danger timers and stages kept in the NPC's danger storage, which AlifeTactics' danger action shares, are converted to numbers before every comparison.
+
+### 2026-12-09 — v5.39: base guards fight mutants again, subtler threat indicators
+
 - **Fixed: the guards of the scientists' bunker on Jupiter, near Yanov, let mutants attack and kill them.** Reported by players using this mod with AlifeTactics and xlibs.
   - Cause: v5.19 turned on the "no-assault" safe zones of `xr_combat_ignore.script` (Skadovsk, the Jupiter bunker and Yanov). Vanilla Anomaly and the original Stealth ship them turned off.
   - Once a guard inside the bunker zone noticed one hostile stalker, its squad was marked "in a safe zone" with no expiry. From then on AlifeTactics' and this mod's danger checks ignored every danger for those guards, mutant attacks included.
