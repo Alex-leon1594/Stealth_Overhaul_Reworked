@@ -15,6 +15,23 @@
 		<texture>ui\stealth_hud\threat_chevron</texture>
 	</threat_chevron>
 
+	<!-- Worn variants (MCM hud_worn) -->
+	<threat_track_worn x="0" y="0" width="72" height="36" stretch="1">
+		<texture>ui\stealth_hud\threat_track_worn</texture>
+	</threat_track_worn>
+	<threat_fill_worn x="0" y="0" width="72" height="36" stretch="1">
+		<texture x="0" y="0" width="128" height="64">ui\stealth_hud\threat_fill_worn</texture>
+	</threat_fill_worn>
+	<threat_chevron_worn x="0" y="0" width="72" height="36" stretch="1">
+		<texture>ui\stealth_hud\threat_chevron_worn</texture>
+	</threat_chevron_worn>
+	<panel_bg_worn x="0" y="0" width="182" height="56" stretch="1">
+		<texture>ui\stealth_hud\panel_bg_worn</texture>
+	</panel_bg_worn>
+	<segment_worn x="0" y="0" width="6.5" height="8" stretch="1">
+		<texture>ui\stealth_hud\segment_worn</texture>
+	</segment_worn>
+
 	<panel_bg x="0" y="0" width="182" height="56" stretch="1">
 		<texture>ui\stealth_hud\panel_bg</texture>
 	</panel_bg>

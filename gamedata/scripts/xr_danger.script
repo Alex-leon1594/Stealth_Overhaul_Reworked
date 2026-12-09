@@ -99,6 +99,16 @@ function get_danger_time(danger,npc)
 	return tonumber(danger:time()) or 0
 end
 
+-- Always call get_danger_time through this. Other mods replace xr_danger.get_danger_time
+-- at runtime (AlifeTactics' at_danger installs its own, which returns danger:time() as is,
+-- and the engine can give `false`), so the result is coerced here, never trusted:
+-- comparing it raw crashed eval_danger with "attempt to compare boolean with number".
+local function danger_time_of(danger, npc)
+	local f = xr_danger and xr_danger.get_danger_time or get_danger_time  -- Current version, whoever installed it
+	local ok, t = pcall(f, danger, npc)
+	return ok and tonumber(t) or 0
+end
+
 local function npc_on_hear_callback(npc,who_id,s_type,dist,sound_power,sound_position)
 	if not (IsStalker(npc)) then
 		return
@@ -316,9 +326,9 @@ local function eval_danger(self)
 		-- Coerce the stored time: saves from a pre-fix build may hold `false`
 		-- (danger:time() can return false) -> never do arithmetic on a boolean.
 		local old_time = tonumber(self.a.danger_time) or 0
-		if bd_type == self.a.type and get_danger_time(danger, npc) <= old_time then
+		if bd_type == self.a.type and danger_time_of(danger, npc) <= old_time then
 			-- Check if we are still within the inertion period.
-			if tg < old_time + tonumber(self.a.inertion) then
+			if tg < old_time + (tonumber(self.a.inertion) or 0) then
 				return true -- Yes, keep the danger state.
 			else
 				return false -- No, inertion is over. Ignore this old danger.
@@ -330,9 +340,9 @@ local function eval_danger(self)
 	local actor_related = is_actor_danger(danger)
 	local src = (actor_related and DangerInertionActor or DangerInertion)[ bd_types[bd_type] ]
 	local inertion = tonumber(xr_logic.pick_section_from_condlist(db.actor,npc,xr_logic.parse_condlist(npc,bd_types[bd_type],"danger_intertion_time",src))) or 0
-	local danger_time = get_danger_time(danger, npc)
+	local danger_time = danger_time_of(danger, npc)
 
-	if (tg >= (tonumber(danger_time) or 0) + inertion) then
+	if (tg >= danger_time + inertion) then
 		return false
 	end
 

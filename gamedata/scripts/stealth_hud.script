@@ -29,7 +29,7 @@ local CX, CY = 512, 384                     -- Screen centre in UI units (1024 x
 local TEX_RING_R = 169                      -- Ring radius inside the textures (px)
 local TEX_FRAME_W, TEX_FRAME_H = 128, 64    -- One indicator frame (px)
 local FILL_FRAMES, ATLAS_COLS = 16, 4       -- Fill levels in threat_fill.dds
-local RING_R = 95                           -- Ring radius on screen (UI units, scaled by hud_scale)
+local RING_R = 95                           -- Ring radius on screen (UI units, scaled by hud_scale x hud_ind_scale)
 local MAX_INDICATORS = 8
 local HEADING_SIGN = -1                     -- Engine: a negative heading turns a sprite clockwise
 
@@ -61,6 +61,9 @@ local function update_mcm_cache()
 	cfg.indicators = stealth_mcm.get_config("hud_indicators") ~= false
 	cfg.scale = tonumber(stealth_mcm.get_config("hud_scale")) or 1
 	cfg.opacity = tonumber(stealth_mcm.get_config("hud_opacity")) or 0.9
+	cfg.ind_scale = tonumber(stealth_mcm.get_config("hud_ind_scale")) or 0.8      -- Threat indicators only, on top of hud_scale
+	cfg.ind_opacity = tonumber(stealth_mcm.get_config("hud_ind_opacity")) or 0.7  -- Threat indicators only, on top of hud_opacity
+	cfg.worn = stealth_mcm.get_config("hud_worn") ~= false                         -- Worn-look textures
 	cfg.autohide = stealth_mcm.get_config("hud_autohide") == true
 	cfg.icon_x = tonumber(stealth_mcm.get_config("icon_x")) or 840
 	cfg.icon_y = tonumber(stealth_mcm.get_config("icon_y")) or 650
@@ -135,12 +138,14 @@ function StealthHud:InitControls()
 	-- threat indicators first, so the panel draws on top of them
 	self.slots = {}
 	self.can_rotate = true
+	local sfx = cfg.worn and "_worn" or ""  -- Worn-look templates (MCM hud_worn); the glow has no worn variant
+	self.worn = cfg.worn
 	for i = 1, MAX_INDICATORS do
 		local s = {
 			glow = xml:InitStatic("threat_glow", self),
-			track = xml:InitStatic("threat_track", self),
-			fill = xml:InitStatic("threat_fill", self),
-			chev = xml:InitStatic("threat_chevron", self),
+			track = xml:InitStatic("threat_track" .. sfx, self),
+			fill = xml:InitStatic("threat_fill" .. sfx, self),
+			chev = xml:InitStatic("threat_chevron" .. sfx, self),
 			id = nil, angle = 0, fill_v = 0, alpha = 0, col = COL.white, frame = -1, flash = 0, was_red = false,
 		}
 		for _, w in ipairs({s.glow, s.track, s.fill, s.chev}) do
@@ -151,15 +156,15 @@ function StealthHud:InitControls()
 	end
 	self.slot_of = {}
 
-	self.panel = xml:InitStatic("panel_bg", self)
+	self.panel = xml:InitStatic("panel_bg" .. sfx, self)
 	self.dot = xml:InitStatic("dot", self)
 	self.status_text = xml:InitTextWnd("status_text", self)
 	self.icon_eye = xml:InitStatic("icon_eye", self)
 	self.icon_noise = xml:InitStatic("icon_noise", self)
 	self.seg_light, self.seg_noise = {}, {}
 	for j = 1, SEGMENTS do
-		self.seg_light[j] = xml:InitStatic("segment", self)
-		self.seg_noise[j] = xml:InitStatic("segment", self)
+		self.seg_light[j] = xml:InitStatic("segment" .. sfx, self)
+		self.seg_noise[j] = xml:InitStatic("segment" .. sfx, self)
 	end
 	self.marker = xml:InitStatic("marker", self)
 end
@@ -371,11 +376,11 @@ function StealthHud:UpdateIndicators(tg, dt)
 	local cam = device()
 	local cam_pos, cam_dir = cam.cam_pos, cam.cam_dir
 	local yaw = atan2(cam_dir.x, cam_dir.z)
-	local s_scale, ratio = cfg.scale, self.ratio
+	local s_scale, ratio = cfg.scale * (cfg.ind_scale or 1), self.ratio
 	local R = RING_R * s_scale
 	local k = R / TEX_RING_R
 	local W, H = TEX_FRAME_W * k, TEX_FRAME_H * k
-	local opacity = cfg.opacity
+	local opacity = cfg.opacity * (cfg.ind_opacity or 1)
 
 	for _, s in ipairs(self.slots) do
 		if s.id then
@@ -471,13 +476,15 @@ end
 function upd_hud()
 	update_mcm_cache()
 	if cfg.icon or cfg.indicators then
+		if HUD and HUD.worn ~= cfg.worn then deactivate_hud() end  -- Texture set changed: rebuild the widgets
 		activate_hud()
 		if HUD then HUD.layout_key = nil end  -- Re-layout with the new settings
 	else
 		deactivate_hud()
 	end
-	stealth_log.log(string.format("HUD: panel %s, threat indicators %s, scale %.2f, opacity %.2f, autohide %s, position %d/%d",
-		cfg.icon and "on" or "off", cfg.indicators and "on" or "off", cfg.scale, cfg.opacity, tostring(cfg.autohide), cfg.icon_x, cfg.icon_y), "HUD")
+	stealth_log.log(string.format("HUD: panel %s, threat indicators %s, scale %.2f, opacity %.2f, indicators %.2f / %.2f, worn %s, autohide %s, position %d/%d",
+		cfg.icon and "on" or "off", cfg.indicators and "on" or "off", cfg.scale, cfg.opacity, cfg.ind_scale, cfg.ind_opacity, tostring(cfg.worn),
+		tostring(cfg.autohide), cfg.icon_x, cfg.icon_y), "HUD")
 end
 
 local function on_option_change()

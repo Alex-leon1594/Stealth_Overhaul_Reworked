@@ -1,4 +1,4 @@
-# Stealth_Overhaul_Reworked_v5.39
+# Stealth_Overhaul_Reworked_v5.40
 
 Complete stealth overhaul for **STALKER Anomaly** (GAMMA-compatible).
 Based on the classic addon **«Stealth 2.0.1»** (by xcvb), extended with a full package of new stealth mechanics: view range and fog, footstep noise, a new stealth HUD, silent takedowns and a redesigned detection formula.
@@ -42,7 +42,7 @@ Based on the classic addon **«Stealth 2.0.1»** (by xcvb), extended with a full
   - **Stealth panel:** status line (HIDDEN / SUSPICIOUS / SEARCHING / COMPROMISED, with hysteresis so it never flickers), a segmented **visibility** meter (how lit you are; amber while your torch is on) and a segmented **noise** meter that pulses with every footstep.
   - **Hearing marker:** a small marker under the noise meter sits at the distance of the nearest hostile. When your noise reaches it, that NPC hears you (meter turns amber; red when you are close enough for a high alert) — the same thresholds the noise system uses.
   - Detection is not persistent: it calms down along a smooth exponential curve (roughly halved every 2.5 s after losing sight). Companions and friendly squads never appear.
-  - MCM: panel on/off (`icon`), indicators on/off (`hud_indicators`), size (`hud_scale`), opacity (`hud_opacity`), auto-hide when calm (`hud_autohide`), position (`icon_x` / `icon_y`). The noise meter can be hidden (`noise_bar`) or toggled in-game with `noise_bar_key` (default F8).
+  - MCM: panel on/off (`icon`), indicators on/off (`hud_indicators`), size (`hud_scale`), opacity (`hud_opacity`), threat indicator size and opacity on their own (`hud_ind_scale`, `hud_ind_opacity`), worn or clean textures (`hud_worn`), auto-hide when calm (`hud_autohide`), position (`icon_x` / `icon_y`). The noise meter can be hidden (`noise_bar`) or toggled in-game with `noise_bar_key` (default F8).
   - Correct proportions on 4:3, 16:9 and 21:9 (sizes are aspect-corrected at runtime).
 - **NPC NVG system** (`stealth_nvg.script`, ported from *Stealth 2.31*)
   - Higher-rank stalkers may own NVGs (experienced/professional 20%, veteran/expert 50%, master 85%, legend 100%) — at night they show a **visible red dot** at the eye and **turn off their headlamp**.
@@ -102,6 +102,9 @@ Based on the classic addon **«Stealth 2.0.1»** (by xcvb), extended with a full
 | `hud_indicators` | ON | Directional threat indicators around the crosshair |
 | `hud_scale` | 1.0 | HUD size (0.6–1.6) |
 | `hud_opacity` | 0.9 | HUD opacity (0.3–1) |
+| `hud_ind_scale` | 0.8 | Threat indicator size, on top of `hud_scale` (0.5–1.5); smaller also brings them closer to the crosshair |
+| `hud_ind_opacity` | 0.7 | Threat indicator opacity, on top of `hud_opacity` (0.2–1) |
+| `hud_worn` | ON | Worn, scratched HUD textures; off for clean shapes |
 | `hud_autohide` | OFF | Fade the panel out while you are hidden and no hostile is within 60 m |
 | `icon_x` | 840 | Panel X position (left edge, 0–1000) |
 | `icon_y` | 650 | Panel Y position (top edge, 0–768) |
@@ -233,12 +236,17 @@ When reporting a problem, attach `stealth_overhaul.log` together with the engine
 
 ## Changelog
 
-### 2026-12-09 — v5.39: base guards fight mutants again
+### 2026-12-09 — v5.40: base guards fight mutants again, danger crash fix, subtler threat indicators
 
+- **Fixed a crash to desktop: `xr_danger.script:319: attempt to compare boolean with number` in `eval_danger`.**
+  - Cause: AlifeTactics replaces `xr_danger.get_danger_time` with its own version, which returns the engine's danger time as is. The engine can give `false` there, and this mod compared the value with a number. Every version since v5.19 could crash this way with AlifeTactics.
+  - The danger time is now always read through one helper that converts it to a number, whichever mod installed `get_danger_time`, and the stored inertia is converted the same way.
 - **Fixed: the guards of the scientists' bunker on Jupiter, near Yanov, let mutants attack and kill them.** Reported by players using this mod with AlifeTactics and xlibs.
   - Cause: v5.19 turned on the "no-assault" safe zones of `xr_combat_ignore.script` (Skadovsk, the Jupiter bunker and Yanov). Vanilla Anomaly and the original Stealth ship them turned off.
   - Once a guard inside the bunker zone noticed one hostile stalker, its squad was marked "in a safe zone" with no expiry. From then on AlifeTactics' and this mod's danger checks ignored every danger for those guards, mutant attacks included.
   - The safe zones are off again, as in vanilla. Combat in and around those bases now works exactly as in vanilla GAMMA.
+- **Threat indicators have their own size and opacity** (MCM `hud_ind_scale`, default 0.8, and `hud_ind_opacity`, default 0.7), suggested by a player. Both apply on top of the HUD size and opacity, so the stealth panel is unchanged. At the defaults the arcs are 20% smaller, sit closer to the crosshair and are 30% more transparent.
+- **Worn look** (MCM `hud_worn`, default ON): the arcs, the panel background and the meter segments use worn textures with uneven grain, small chipped nicks and fine scratches. Turn it off for the clean shapes. The red flash when an NPC spots you stays clean so it remains readable.
 
 ### 2026-12-08 — v5.38: the log explains instant detections
 

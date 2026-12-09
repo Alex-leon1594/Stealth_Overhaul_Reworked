@@ -21,6 +21,9 @@ local defaults = {          -- Fallback values used when MCM is not installed
 	["hud_indicators"] = true,  -- Directional threat indicators around the crosshair
 	["hud_scale"] = 1,      -- HUD size multiplier
 	["hud_opacity"] = 0.9,  -- HUD opacity
+	["hud_ind_scale"] = 0.8,     -- Threat indicator size, on top of hud_scale
+	["hud_ind_opacity"] = 0.7,   -- Threat indicator opacity, on top of hud_opacity
+	["hud_worn"] = true,         -- Worn-look HUD textures
 	["hud_autohide"] = false,  -- Fade the panel out while nothing is around
 	["icon_x"] = 840,       -- Stealth panel X position (0-1000)
 	["icon_y"] = 650,       -- Stealth panel Y position (0-1000)
@@ -89,6 +92,9 @@ function on_mcm_load()
 			{id = "hud_indicators", type = "check", val = 1, def = true},                        -- Checkbox: threat indicators
 			{id = "hud_scale", type = "track", val = 2, min=0.6,max=1.6,step=0.05, def = 1},     -- Slider: HUD size
 			{id = "hud_opacity", type = "track", val = 2, min=0.3,max=1,step=0.05, def = 0.9},   -- Slider: HUD opacity
+			{id = "hud_ind_scale", type = "track", val = 2, min=0.5,max=1.5,step=0.05, def = 0.8},  -- Slider: threat indicator size
+			{id = "hud_ind_opacity", type = "track", val = 2, min=0.2,max=1,step=0.05, def = 0.7},  -- Slider: threat indicator opacity
+			{id = "hud_worn", type = "check", val = 1, def = true},                              -- Checkbox: worn-look textures
 			{id = "hud_autohide", type = "check", val = 1, def = false},                         -- Checkbox: fade the panel when calm
 			{id = "icon_x", type = "input", val = 2, min = 0, max = 1000, def = 840},           -- Number input: icon X
 			{id = "icon_y", type = "input", val = 2, min = 0, max = 1000, def = 650},           -- Number input: icon Y

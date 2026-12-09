@@ -28,7 +28,7 @@
 
 STEALTH_REWORKED = true  -- Marker checked by stealth_compat.script (this file is Stealth Overhaul Reworked's own)
 
-MOD_VERSION = "5.39"
+MOD_VERSION = "5.40"
 
 local LOG_NAME      = "stealth_overhaul.log"
 local OLD_LOG_NAME  = "stealth_overhaul.old.log"

@@ -331,6 +331,24 @@
 	<string id="ui_mcm_stealth_hud_opacity_desc">
 		<text>Непрозрачность всего интерфейса скрытности.</text>
 	</string>
+	<string id="ui_mcm_stealth_hud_ind_scale">
+		<text>Размер индикаторов угрозы</text>
+	</string>
+	<string id="ui_mcm_stealth_hud_ind_scale_desc">
+		<text>Размер дуг вокруг прицела, в дополнение к размеру HUD. Меньшие значения делают их мельче и ближе к прицелу.</text>
+	</string>
+	<string id="ui_mcm_stealth_hud_ind_opacity">
+		<text>Прозрачность индикаторов угрозы</text>
+	</string>
+	<string id="ui_mcm_stealth_hud_ind_opacity_desc">
+		<text>Непрозрачность дуг вокруг прицела, в дополнение к непрозрачности HUD.</text>
+	</string>
+	<string id="ui_mcm_stealth_hud_worn">
+		<text>Потёртый вид</text>
+	</string>
+	<string id="ui_mcm_stealth_hud_worn_desc">
+		<text>HUD с потёртыми, поцарапанными текстурами в стиле игры. Выключено: чистые формы.</text>
+	</string>
 	<string id="ui_mcm_stealth_hud_autohide">
 		<text>Автоскрытие панели</text>
 	</string>

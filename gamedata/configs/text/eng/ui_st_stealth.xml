@@ -336,6 +336,24 @@
 	<string id="ui_mcm_stealth_hud_opacity_desc">
 		<text>Opacity of the whole stealth HUD.</text>
 	</string>
+	<string id="ui_mcm_stealth_hud_ind_scale">
+		<text>Threat indicator size</text>
+	</string>
+	<string id="ui_mcm_stealth_hud_ind_scale_desc">
+		<text>Size of the arcs around the crosshair, on top of HUD size. Lower values draw them smaller and closer to the crosshair.</text>
+	</string>
+	<string id="ui_mcm_stealth_hud_ind_opacity">
+		<text>Threat indicator opacity</text>
+	</string>
+	<string id="ui_mcm_stealth_hud_ind_opacity_desc">
+		<text>Opacity of the arcs around the crosshair, on top of HUD opacity.</text>
+	</string>
+	<string id="ui_mcm_stealth_hud_worn">
+		<text>Worn look</text>
+	</string>
+	<string id="ui_mcm_stealth_hud_worn_desc">
+		<text>Draw the HUD with worn, scratched textures that fit the game. Off: clean shapes.</text>
+	</string>
 	<string id="ui_mcm_stealth_hud_autohide">
 		<text>Auto-hide panel</text>
 	</string>

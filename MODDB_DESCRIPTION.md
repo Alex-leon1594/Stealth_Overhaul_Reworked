@@ -61,7 +61,7 @@ A few seconds after a save loads, the mod checks its own files. If another mod r
 **HUD**
 - **Threat indicators:** an arc around the crosshair points at every hostile stalker or monster that is noticing you and fills as their detection rises: white (noticing), amber (searching), red (they see you).
 - **Stealth panel:** status (HIDDEN / SUSPICIOUS / SEARCHING / COMPROMISED), a visibility meter and a noise meter, with a marker showing how loud you can be before the nearest hostile hears you.
-- Detection calms down smoothly once you break line of sight. Size, opacity, position and auto-hide are set in MCM; F8 toggles the noise meter.
+- Detection calms down smoothly once you break line of sight. Size, opacity, position and auto-hide are set in MCM, and the indicators have their own size and opacity. A worn look fits the game; it can be switched off for clean shapes. F8 toggles the noise meter.
 
 **Stealth actions**
 - **Silent knife takedowns** from behind (crouched, knife, undetected). Quests, loot and statistics count them (*Stealth Kill Detection Fix* compatible).
@@ -75,11 +75,11 @@ A few seconds after a save loads, the mod checks its own files. If another mod r
 - Built to survive destroyed objects, level changes and save/load; configs are DLTX patches, so they cause no file conflicts.
 - A dedicated log, `appdata/logs/stealth_overhaul.log`, records every detection with all its factors, plus alarms, takedowns and performance figures. Attach it, with the engine log, when you report a problem.
 
-**Every mechanic can be turned off in MCM: one section, 44 options.**
+**Every mechanic can be turned off in MCM: one section, 47 options.**
 
 ### Latest updates
 
-- **v5.39:** the guards of the scientists' bunker near Yanov fight mutants again instead of letting them attack.
+- **v5.40:** fixed a crash in `xr_danger.script` with AlifeTactics, the guards of the scientists' bunker near Yanov fight mutants again instead of letting them attack, and the threat indicators are smaller and more transparent, with a worn look (all adjustable in MCM).
 - **v5.38:** the log explains instant detections (an NPC you hit unseen finds you at once).
 - **v5.37:** no crash on loading a save when another mod's old vision script wins the load order.
 - **v5.36:** compatibility check with an on-screen message.
@@ -150,7 +150,7 @@ Unos segundos después de cargar una partida, el mod comprueba sus propios archi
 **HUD**
 - **Indicadores de amenaza:** un arco alrededor de la mira apunta a cada stalker o monstruo hostil que te está notando y se llena según sube su detección: blanco (te nota), ámbar (te busca), rojo (te ve).
 - **Panel de sigilo:** estado (OCULTO / SOSPECHA / BUSCANDO / DESCUBIERTO), un medidor de visibilidad y otro de ruido, con una marca que indica cuánto ruido puedes hacer antes de que te oiga el hostil más cercano.
-- La detección baja de forma suave cuando rompes la línea de visión. El tamaño, la opacidad, la posición y la ocultación automática se ajustan en el MCM; F8 muestra u oculta el medidor de ruido.
+- La detección baja de forma suave cuando rompes la línea de visión. El tamaño, la opacidad, la posición y la ocultación automática se ajustan en el MCM, y los indicadores tienen su propio tamaño y opacidad. Un aspecto desgastado lo integra con el juego; se puede desactivar para ver formas limpias. F8 muestra u oculta el medidor de ruido.
 
 **Acciones de sigilo**
 - **Muertes silenciosas con cuchillo** por la espalda (agachado, con cuchillo y sin ser detectado). Las misiones, el saqueo y las estadísticas las cuentan (compatible con *Stealth Kill Detection Fix*).
@@ -164,11 +164,11 @@ Unos segundos después de cargar una partida, el mod comprueba sus propios archi
 - Preparado para objetos destruidos, cambios de nivel y guardar/cargar; las configuraciones son parches DLTX, así que no provocan conflictos de archivos.
 - Un log propio, `appdata/logs/stealth_overhaul.log`, registra cada detección con todos sus factores, además de las alarmas, las muertes silenciosas y datos de rendimiento. Adjúntalo, junto con el log del motor, cuando informes de un problema.
 
-**Cada mecánica se puede desactivar en el MCM: una sección, 44 opciones.**
+**Cada mecánica se puede desactivar en el MCM: una sección, 47 opciones.**
 
 ### Últimas actualizaciones
 
-- **v5.39:** los guardias del búnker de los científicos cerca de Yanov vuelven a pelear contra los mutantes en lugar de dejarse atacar.
+- **v5.40:** se corrige un cierre del juego en `xr_danger.script` con AlifeTactics, los guardias del búnker de los científicos cerca de Yanov vuelven a pelear contra los mutantes en lugar de dejarse atacar, y los indicadores de amenaza son más pequeños y transparentes, con aspecto desgastado (todo ajustable en el MCM).
 - **v5.38:** el log explica las detecciones instantáneas (un NPC al que hieres sin ser visto te encuentra al momento).
 - **v5.37:** ya no se cierra el juego al cargar una partida cuando el script de visión antiguo de otro mod gana en el orden de carga.
 - **v5.36:** comprobación de compatibilidad con aviso en pantalla.
@@ -239,7 +239,7 @@ El changelog completo está en el README incluido con el mod.
 **HUD**
 - **Индикаторы угрозы:** дуга вокруг прицела указывает на каждого враждебного сталкера или мутанта, который вас замечает, и заполняется по мере роста обнаружения: белая (замечает), жёлтая (ищет), красная (видит вас).
 - **Стелс-панель:** статус (СКРЫТ / ПОДОЗРЕНИЕ / ПОИСК / ОБНАРУЖЕН), шкалы заметности и шума с меткой, показывающей, насколько громко можно двигаться, пока ближайший враг вас не услышит.
-- Обнаружение плавно спадает, когда вы прерываете прямую видимость. Размер, прозрачность, положение и автоскрытие настраиваются в MCM; F8 показывает или скрывает шкалу шума.
+- Обнаружение плавно спадает, когда вы прерываете прямую видимость. Размер, прозрачность, положение и автоскрытие настраиваются в MCM, а у индикаторов есть свои размер и прозрачность. Потёртый вид вписывает HUD в игру; его можно выключить и вернуть чистые формы. F8 показывает или скрывает шкалу шума.
 
 **Стелс-действия**
 - **Бесшумные убийства ножом** со спины (присед, нож, вас не заметили). Квесты, лут и статистика их учитывают (совместимо со *Stealth Kill Detection Fix*).
@@ -253,11 +253,11 @@ El changelog completo está en el README incluido con el mod.
 - Устойчив к уничтоженным объектам, смене локаций и сохранению/загрузке; конфиги — это DLTX-патчи, поэтому конфликтов файлов нет.
 - Отдельный лог `appdata/logs/stealth_overhaul.log` записывает каждое обнаружение со всеми его факторами, а также тревоги, бесшумные убийства и данные о производительности. Прикладывайте его вместе с логом движка, когда сообщаете о проблеме.
 
-**Каждую механику можно отключить в MCM: одна секция, 44 опции.**
+**Каждую механику можно отключить в MCM: одна секция, 47 опций.**
 
 ### Последние обновления
 
-- **v5.39:** охрана бункера учёных возле Янова снова сражается с мутантами, а не позволяет им нападать.
+- **v5.40:** исправлен вылет в `xr_danger.script` при AlifeTactics, охрана бункера учёных возле Янова снова сражается с мутантами, а не позволяет им нападать, а индикаторы угрозы стали меньше и прозрачнее, с потёртым видом (всё настраивается в MCM).
 - **v5.38:** лог объясняет мгновенные обнаружения (NPC, которого вы ранили незамеченным, сразу находит вас).
 - **v5.37:** игра больше не вылетает при загрузке сохранения, если в порядке загрузки побеждает старый скрипт зрения из другого мода.
 - **v5.36:** проверка совместимости с сообщением на экране.
