@@ -53,10 +53,15 @@ local function squad_on_npc_death(squad,npc)
 end
 
 local function on_game_load()
-	ignored_zone = {}  -- Rebuild from scratch: never append the list twice in one session
+	-- The no-assault zones stay disabled, exactly as in vanilla 1.5.3 and the original Stealth
+	-- (the populate line below is commented out there too). Enabled in v5.19-v5.38, they flagged
+	-- the guards of the Jupiter scientists' bunker (jup_a6) as "in safe zone" for good after they
+	-- evaluated one hostile stalker; AlifeTactics' and this mod's danger checks then ignored every
+	-- danger, so the guards let mutants attack and kill them.
+	ignored_zone = {}
 	if (not alife_storage_manager.get_state().enable_warfare_mode) then
 		for i=1,#ignored_zone_list do
-			ignored_zone[#ignored_zone+1] = ignored_zone_list[i]  -- Populate the no-assault zones (was disabled during testing)
+			--ignored_zone[#ignored_zone+1] = ignored_zone_list[i]  -- Disabled, as in vanilla
 		end
 	end
 end

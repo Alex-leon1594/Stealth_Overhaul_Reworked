@@ -1,4 +1,4 @@
-# Stealth_Overhaul_Reworked_v5.38
+# Stealth_Overhaul_Reworked_v5.39
 
 Complete stealth overhaul for **STALKER Anomaly** (GAMMA-compatible).
 Based on the classic addon **«Stealth 2.0.1»** (by xcvb), extended with a full package of new stealth mechanics: view range and fog, footstep noise, a new stealth HUD, silent takedowns and a redesigned detection formula.
@@ -148,7 +148,7 @@ gamedata/scripts/
 ├── visual_memory_manager.script  Core detection formula (overrides Stealth 2.0.1), campfire lighting
 ├── trans_outfit.script           Empty stub for `timer_trans` (bind_stalker compatibility)
 ├── xr_danger.script              Danger system, actor-related dangers
-├── xr_combat_ignore.script       Safe-zone fix, peaceful NPC protection, early distance optimization
+├── xr_combat_ignore.script       Peaceful NPC protection, early distance optimization
 ├── stealth_util.script           Shared helpers (safe alive check, hostility/ally checks)
 └── stealth_mcm.script            MCM options
 
@@ -187,7 +187,7 @@ The mod checks this at load time and warns you on screen (see Installation), but
 | *290- Atmospherics Shaders Weathers and Reshade* (Hippobot, GAMMA) | `visual_memory_manager.script` | This mod's whole vision system is replaced by an old one. Before v5.37, with the original addon disabled, loading a save crashed with `visual_memory_manager.script:54: attempt to index global 'camp_lum' (a nil value)`. |
 | *NPC's can't see through foliage 1.8.2 DLTX* | `visual_memory_manager.script` | Same. The foliage blocking itself works through DLTX configs and keeps working. |
 | *G.A.M.M.A. AI Rework* | `xr_danger.script` | Hidden corpses, noise investigations and AT integration stop working. |
-| *Anti-Lag for GAMMA* | `xr_combat_ignore.script` | Peaceful-NPC protection and safe zones are lost (its optimization is already built in here). |
+| *Anti-Lag for GAMMA* | `xr_combat_ignore.script` | Peaceful-NPC protection is lost (its optimization is already built in here). |
 | Translation packs: *228- Russian Localization*, *287- G.A.M.M.A. Massive Text Overhaul*, *343- G.A.M.M.A. Traducción Española* | `ui_st_stealth.xml` | The newer MCM options show raw names (`ui_mcm_stealth_...`). |
 
 Compatible with the GAMMA Alife pack (updated for **AlifeTactics 1.3.0** and **xlibs 1.10.1**). Note that this mod overrides four vanilla scripts (`xr_danger`, `xr_combat_ignore`, `visual_memory_manager`, `trans_outfit`); other mods shipping those files conflict in MO2 (see the tables above).
@@ -203,7 +203,7 @@ Compatible with the GAMMA Alife pack (updated for **AlifeTactics 1.3.0** and **x
   - **Squad disclosure gate** (`stealth_noise.script`, MCM `at_disclosure_gate`, default ON): actor disclosures through xlibs only go through when the NPC can actually see the actor or is already fighting him. NPC-vs-NPC disclosures pass through untouched.
   - AT's knife-miss alert and this mod's takedown coexist: a takedown kills the target, so AT finds no living target to alert.
 - **Anti-Lag for GAMMA v0.37+** — fully integrated & enhanced:
-  - Both mods include `xr_combat_ignore.script`. This mod integrates Anti-Lag's early distance exit optimization directly into its own logic, eliminating expensive callbacks and memory calls on distant targets while retaining full peaceful NPC protection (`is_peaceful_npc`), safe zones (`ignored_zone_list`), and safety nil checks.
+  - Both mods include `xr_combat_ignore.script`. This mod integrates Anti-Lag's early distance exit optimization directly into its own logic, eliminating expensive callbacks and memory calls on distant targets while retaining full peaceful NPC protection (`is_peaceful_npc`) and safety nil checks.
   - In Mod Organizer 2, place **Stealth Overhaul Reworked** below (higher priority than) **Anti-Lag for GAMMA** so this enhanced script takes effect.
 
 ## Diagnostic log (`appdata/logs/stealth_overhaul.log`)
@@ -232,6 +232,13 @@ When reporting a problem, attach `stealth_overhaul.log` together with the engine
 - Outfit noise stats are read from the `noise_k` line in the outfit section (add it to any outfit to make it quieter/louder).
 
 ## Changelog
+
+### 2026-12-09 — v5.39: base guards fight mutants again
+
+- **Fixed: the guards of the scientists' bunker on Jupiter, near Yanov, let mutants attack and kill them.** Reported by players using this mod with AlifeTactics and xlibs.
+  - Cause: v5.19 turned on the "no-assault" safe zones of `xr_combat_ignore.script` (Skadovsk, the Jupiter bunker and Yanov). Vanilla Anomaly and the original Stealth ship them turned off.
+  - Once a guard inside the bunker zone noticed one hostile stalker, its squad was marked "in a safe zone" with no expiry. From then on AlifeTactics' and this mod's danger checks ignored every danger for those guards, mutant attacks included.
+  - The safe zones are off again, as in vanilla. Combat in and around those bases now works exactly as in vanilla GAMMA.
 
 ### 2026-12-08 — v5.38: the log explains instant detections
 
