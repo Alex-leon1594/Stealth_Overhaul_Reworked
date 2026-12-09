@@ -639,12 +639,12 @@ local function evaluate_visible(npc,who,time_delta,time_quant,luminocity,velocit
 			stealth_log.sample("spot_dist_m", object_distance)
 			stealth_log.sample("spot_time_s", started and (tg - started) / 1000 or 0)
 			stealth_log.log(string.format(
-				"Player spotted by %s (ID %d, %s, %s) at %.1f m after %s | light %.2f, velocity %.2f, dist %.2f, weight %.2f, crouch %.2f, camo %.2f, scheme %.2f, faction %.2f, rank %s %.2f, fog %.2f, alarm %.1f, prox %.2f, sight %s, memory %.1f, rate %.2f | step %.2f/threshold %.0f",
+				"Player spotted by %s (ID %d, %s, %s) at %.1f m after %s | light %.2f, velocity %.2f, dist %.2f, weight %.2f, crouch %.2f, camo %.2f, scheme %.2f, faction %.2f, rank %s %.2f, fog %.2f, alarm %.1f, prox %.2f, sight %s, memory %.1f, marked %s, rate %.2f | step %.2f/threshold %.0f",
 				npc:character_name() or npc:name(), nid, character_community(npc) or "unknown",
 				(ranks and ranks.get_obj_rank_name and ranks.get_obj_rank_name(npc)) or "unknown", object_distance,
 				(started and started < tg) and string.format("%.1f s of rising meter", (tg - started) / 1000) or "no build-up (instant)",
 				Luminocity, Velocity, eq_dist, weight, crouch, camo_x, scheme_mult, comm_mult, exp_name or "?", exp_mult, fog, alarm, prox_boost,
-				sight_kind and string.format("%s %.2f", sight_kind, sight_mult) or "in range", memory_factor, rate, step_incr, thr), "VISION")
+				sight_kind and string.format("%s %.2f", sight_kind, sight_mult) or "in range", memory_factor, actor_marked > 0 and "yes (hit unseen)" or "no", rate, step_incr, thr), "VISION")
 			det_start[nid] = nil
 		end
 	end
