@@ -203,6 +203,19 @@
 		<text>Los mutantes detectan mas rapido a un actor que sangra. Pueden oler la sangre.</text>
 	</string>
 
+	<string id="ui_mcm_stealth_scent_trail">
+		<text>Rastreo del rastro de sangre</text>
+	</string>
+	<string id="ui_mcm_stealth_scent_trail_desc">
+		<text>Requiere Olor a sangre. Mientras sangras dejas un rastro de olor. Un mutante hostil que se cruce con él lo sigue hacia ti: corre si el rastro es fresco, camina si es antiguo y se acerca sigilosamente cuando está cerca. El rastro se desvanece con el tiempo y la lluvia lo borra antes. Como máximo 4 mutantes lo siguen a la vez.</text>
+	</string>
+	<string id="ui_mcm_stealth_scent_trail_time">
+		<text>Duración del rastro de sangre (s)</text>
+	</string>
+	<string id="ui_mcm_stealth_scent_trail_time_desc">
+		<text>Cuántos segundos conserva su olor cada punto del rastro de sangre (menos con lluvia).</text>
+	</string>
+
 	<string id="ui_mcm_stealth_glare">
 		<text>Deslumbramiento por linterna</text>
 	</string>
@@ -242,7 +255,28 @@
 		<text>Ocultar cadaveres</text>
 	</string>
 	<string id="ui_mcm_stealth_hide_corpse_desc">
-		<text>Agachate junto a un cadaver reciente mientras lo miras para ocultarlo. Los cadaveres ocultos nunca son descubiertos por otros stalkers.</text>
+		<text>Agáchate junto a un cuerpo, míralo y mantén la tecla de ocultar 3 segundos (un stalker hostil que te vea lo interrumpe). El cuerpo se queda donde está y se puede saquear; arrástralo antes a un sitio oscuro con la tecla de usar. Los NPC ignoran un cuerpo oculto hasta que uno pasa a su lado o lo ilumina con la linterna, o hasta que el cuerpo se mueve.</text>
+	</string>
+	<string id="ui_mcm_stealth_hide_corpse_key">
+		<text>Tecla para ocultar cuerpos</text>
+	</string>
+	<string id="ui_mcm_stealth_hide_corpse_key_desc">
+		<text>Tecla que hay que mantener (agachado, mirando un cuerpo) para ocultarlo. Por defecto K. Ponla a 0 en el MCM para desactivarla.</text>
+	</string>
+	<string id="st_stealth_corpse_hiding">
+		<text>Ocultando el cuerpo</text>
+	</string>
+	<string id="st_stealth_corpse_hidden">
+		<text>Cuerpo oculto</text>
+	</string>
+	<string id="st_stealth_corpse_interrupted">
+		<text>Te han visto: ocultación interrumpida</text>
+	</string>
+	<string id="st_stealth_corpse_uncovered">
+		<text>El cuerpo ya no está oculto</text>
+	</string>
+	<string id="st_stealth_corpse_found">
+		<text>Alguien ha encontrado un cuerpo oculto</text>
 	</string>
 
 	<string id="ui_mcm_stealth_squad_weapon_warn">

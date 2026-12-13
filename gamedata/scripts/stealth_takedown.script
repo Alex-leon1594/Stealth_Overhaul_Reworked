@@ -4,7 +4,6 @@
 STEALTH_REWORKED = true  -- Marker checked by stealth_compat.script (this file is Stealth Overhaul Reworked's own)
 
 corpses = {}
-local hide_timer = {}
 local last_update = 0
 local takedown_cd = 0
 local corpse_cleanup_timer = 0  -- Timestamp (ms) of the last corpse-registry cleanup
@@ -194,13 +193,214 @@ local function on_hud_animation_mark(state, mark, obj)
 	try_takedown("hud_mark")
 end
 
+------------------------------------------------------------------ corpse hiding
+-- Crouch next to a body, look at it and hold the hide key (MCM hide_corpse_key, default K)
+-- for 3 seconds; the progress shows at the bottom of the screen. A hostile stalker that sees
+-- you interrupts it. The body stays in the world: you can loot it, and drag it somewhere dark
+-- with the use key before hiding it. NPCs ignore a hidden body (no danger reaction) until one
+-- of them walks right up to it or lights it with a torch, or until the body is moved away
+-- from where it was hidden.
+local HIDE_TIME_MS   = 3000   -- Holding time to hide a body
+local HIDE_REACH     = 2.0    -- Max horizontal distance from the actor to the body (m)
+local HIDE_DOT       = 0.6    -- The body must be in front of the actor (cos of ~53 degrees)
+local DISCOVER_DIST  = 3      -- An NPC this close finds the body
+local TORCH_DIST     = 15     -- An NPC lighting the body with its torch finds it up to this distance
+local TORCH_DOT      = 0.9    -- ...when the body is inside its torch cone (cos of ~25 degrees)
+local MOVED_DIST     = 3      -- Moving the body this far from where it was hidden uncovers it
+local SCAN_MS        = 1000   -- Discovery checks
+local INTERRUPT_MS   = 2000   -- After an interruption, wait this long before starting again
+
+local hide_key_down = false
+hiding = nil                  -- {id, progress, last_t} while the hide key is held on a body
+local blocked_until = 0
+local last_scan = 0
+
+local TEXT_FALLBACK = {
+	st_stealth_corpse_hiding = "Hiding the body",
+	st_stealth_corpse_hidden = "Body hidden",
+	st_stealth_corpse_interrupted = "You are seen: hiding interrupted",
+	st_stealth_corpse_uncovered = "The body is no longer hidden",
+	st_stealth_corpse_found = "Someone found a hidden body",
+}
+local function text(id)
+	local t = game and game.translate_string and game.translate_string(id)
+	if not t or t == id then return TEXT_FALLBACK[id] or id end
+	return t
+end
+
+local function show_msg(msg, secs)
+	if actor_menu and actor_menu.set_msg then
+		pcall(actor_menu.set_msg, 1, msg, secs or 1)
+	end
+end
+
+local function hide_key()
+	return tonumber(stealth_mcm.get_config("hide_corpse_key")) or 0
+end
+
+function on_key_press(key)
+	local k = hide_key()
+	if k > 0 and key == k then hide_key_down = true end
+end
+
+function on_key_release(key)
+	if key == hide_key() then hide_key_down = false end
+end
+
+local function flat_dir(from, to)
+	-- Horizontal unit vector and distance from `from` to `to`
+	local dx, dz = to.x - from.x, to.z - from.z
+	local d = math.sqrt(dx * dx + dz * dz)
+	if d < 0.001 then return 0, 0, 0 end
+	return dx / d, dz / d, d
+end
+
+function corpse_in_reach()
+	-- The dead stalker the actor is crouched next to and facing, or nil
+	local a = db.actor
+	local ap = a:position()
+	local fwd = a:direction()
+	local fl = math.sqrt(fwd.x * fwd.x + fwd.z * fwd.z)
+	local fx, fz = fl > 0.001 and fwd.x / fl or 0, fl > 0.001 and fwd.z / fl or 0
+	local best, best_d
+	local function consider(obj)
+		if not (obj and IsStalker(obj) and not alive(obj)) then return end
+		local dx, dz, d = flat_dir(ap, obj:position())
+		if d > HIDE_REACH then return end
+		if d > 0.5 and (dx * fx + dz * fz) < HIDE_DOT then return end   -- Standing on it counts as facing it
+		if not best_d or d < best_d then best, best_d = obj, d end
+	end
+	if level and level.iterate_nearest then
+		level.iterate_nearest(ap, HIDE_REACH + 0.5, consider)
+	else
+		for id, st in pairs(db.storage) do
+			if id ~= AC_ID and st and st.object then consider(st.object) end
+		end
+	end
+	return best
+end
+
+function seen_by_hostile()
+	-- A hostile stalker that currently sees the actor, or nil
+	local a = db.actor
+	for id in pairs(stealth_noise.online_npcs) do
+		local npc = level.object_by_id(id)
+		if npc and IsStalker(npc) and alive(npc) and stealth_util.is_hostile_to_actor(npc) then
+			local ok, sees = pcall(npc.see, npc, a)
+			if ok and sees then return npc end
+		end
+	end
+	return nil
+end
+
+local function mark_hidden(body, tg)
+	local id = body:id()
+	local pos = body:position()
+	corpses[id] = {hidden = true, t = tg, x = pos.x, y = pos.y, z = pos.z}
+	news_manager.send_tip(db.actor, text("st_stealth_corpse_hidden"), 0, nil, 1500)
+	show_msg(text("st_stealth_corpse_hidden"), 1.5)
+	stealth_log.count("corpses_hidden")
+	stealth_log.log(string.format("Corpse hidden: NPC %d (%s)", id, body:character_name() or body:name()), "TAKEDOWN")
+end
+
+function update_hiding(tg)
+	if not (hide_key_down and IsMoveState('mcCrouch')) or tg < blocked_until then
+		hiding = nil
+		return
+	end
+	local body = corpse_in_reach()
+	if not body then hiding = nil; return end
+	local c = corpses[body:id()]
+	if c and c.hidden then hiding = nil; return end           -- Already hidden
+	if not hiding or hiding.id ~= body:id() then
+		hiding = {id = body:id(), progress = 0, last_t = tg}
+	end
+	local watcher = seen_by_hostile()
+	if watcher then
+		hiding = nil
+		blocked_until = tg + INTERRUPT_MS
+		show_msg(text("st_stealth_corpse_interrupted"), 2)
+		stealth_log.count("corpse_hiding_interrupted")
+		stealth_log.log(string.format("Corpse hiding interrupted: NPC %d (%s) sees the actor", watcher:id(), watcher:character_name() or watcher:name()), "TAKEDOWN")
+		return
+	end
+	hiding.progress = hiding.progress + math.min(tg - hiding.last_t, 400)
+	hiding.last_t = tg
+	if hiding.progress >= HIDE_TIME_MS then
+		hiding = nil
+		mark_hidden(body, tg)
+		return
+	end
+	local pct = math.floor(hiding.progress * 100 / HIDE_TIME_MS)
+	local bars = math.floor(pct / 10)
+	show_msg(string.format("%s  [%s%s]  %d%%", text("st_stealth_corpse_hiding"), string.rep("|", bars), string.rep(".", 10 - bars), pct), 0.5)
+end
+
+local function has_torch_on(npc)
+	local ok, torch = pcall(npc.object, npc, "device_torch")
+	if not (ok and torch) then return false end
+	local ok2, on = pcall(torch.torch_enabled, torch)
+	return ok2 and on == true
+end
+
+function find_discoverer(body, pos)
+	-- An NPC that finds the hidden body: walks right up to it, or lights it with its torch.
+	for id in pairs(stealth_noise.online_npcs) do
+		local npc = level.object_by_id(id)
+		if npc and IsStalker(npc) and alive(npc) and not npc:has_info("npcx_is_companion") then
+			local np = npc:position()
+			local d = np:distance_to(pos)
+			if d <= DISCOVER_DIST then return npc, "close" end
+			if d <= TORCH_DIST and has_torch_on(npc) then
+				local dir = npc:direction()
+				local dx, dz = flat_dir(np, pos)
+				local fl = math.sqrt(dir.x * dir.x + dir.z * dir.z)
+				if fl > 0.001 and (dx * dir.x + dz * dir.z) / fl >= TORCH_DOT then
+					local ok, sees = pcall(npc.see, npc, body)
+					if ok and sees then return npc, "torch" end
+				end
+			end
+		end
+	end
+	return nil
+end
+
+function discovery_scan(tg)
+	for id, c in pairs(corpses) do
+		if c.hidden then
+			local body = level.object_by_id(id)
+			if body then
+				local pos = body:position()
+				local why, who
+				if c.x and pos:distance_to(vector():set(c.x, c.y, c.z)) > MOVED_DIST then
+					why = "moved"
+				else
+					who, why = find_discoverer(body, pos)
+				end
+				if why then
+					c.hidden = false
+					c.found = why
+					stealth_log.count("corpses_found_" .. why)
+					if why == "moved" then
+						show_msg(text("st_stealth_corpse_uncovered"), 2)
+						stealth_log.log(string.format("Hidden corpse %d moved: no longer hidden", id), "TAKEDOWN")
+					else
+						news_manager.send_tip(db.actor, text("st_stealth_corpse_found"), 0, nil, 2500)
+						stealth_log.log(string.format("Hidden corpse %d found by NPC %d (%s, %s)", id, who:id(), who:character_name() or who:name(), why), "TAKEDOWN")
+					end
+				end
+			end
+		end
+	end
+end
+
 function stealth_takedown_update()
 	if not (db.actor and db.actor:alive()) then return end
 	local tg = time_global()
 	if tg - last_update < 200 then return end
 	last_update = tg
 
-	if not stealth_mcm.get_config("hide_corpse") then return end
+	if not stealth_mcm.get_config("hide_corpse") then hiding = nil; return end
 
 	if tg - corpse_cleanup_timer > 30000 then          -- Prune the corpse registry once every 30 s
 		corpse_cleanup_timer = tg
@@ -210,72 +410,22 @@ function stealth_takedown_update()
 		end
 	end
 
-	if not IsMoveState('mcCrouch') then
-		for k in pairs(hide_timer) do hide_timer[k] = nil end
-		return
-	end
-
-	local ap = db.actor:position()
-	local fwd = db.actor:direction()
-	local handled = {}
-
-	local function process_corpse(npc)
-		if not (npc and IsStalker(npc) and not alive(npc)) then return end
-		local id = npc:id()
-		local c = corpses[id]
-		if not (c and c.hidden) then
-			local pos = npc:position()
-			if pos:distance_to_sqr(ap) <= 4.0 then
-				local dir = vector():set(pos):sub(ap)
-				local ml = dir:magnitude()
-				if ml > 0.01 and fwd:dotproduct(dir:mul(1 / ml)) > 0.75 then
-					handled[id] = true
-					hide_timer[id] = (hide_timer[id] or 0) + 0.2
-					if hide_timer[id] >= 1.5 then
-						c = c or {}
-						c.hidden = true
-						c.t = tg
-						corpses[id] = c
-						hide_timer[id] = nil
-						pcall(function() npc:set_corpse_ready(false) end)
-						pcall(function() npc:set_visible(false) end)
-						news_manager.send_tip(db.actor, "Corpse hidden", 0, nil, 1500)
-						stealth_log.count("corpses_hidden")
-						stealth_log.log(string.format("Corpse hidden: NPC %d (%s) at distance %.1fm", id, npc:character_name() or npc:name(), math.sqrt(pos:distance_to_sqr(ap))), "TAKEDOWN")
-					end
-				end
-			end
-		end
-	end
-
-	if level and level.iterate_nearest then
-		level.iterate_nearest(ap, 3.0, process_corpse)
-	else
-		for id, st in pairs(db.storage) do
-			if id ~= AC_ID and st and st.object then
-				process_corpse(st.object)
-			end
-		end
-	end
-
-	for k in pairs(hide_timer) do
-		if not handled[k] then hide_timer[k] = nil end
+	update_hiding(tg)
+	if tg - last_scan >= SCAN_MS then
+		last_scan = tg
+		discovery_scan(tg)
 	end
 end
 
 function save_state(m_data)
-	-- Persist the hidden-corpse registry into the save (survives save/load;
-	-- the engine keeps the corpse invisible, this table keeps the danger
-	-- suppression working after a reload).
+	-- Persist the hidden-corpse registry into the save (hidden state and the spot where
+	-- each body was hidden survive save/load).
 	m_data.stealth_corpses = corpses
 end
 
 function load_state(m_data)
-	-- Restore the hidden-corpse registry. load_state runs before the level's
-	-- objects exist (level.object_by_id is still nil here), so the entries are
-	-- kept as they are and the invisibility flags are re-applied later: in
-	-- actor_on_first_update and whenever a corpse comes online. Entries whose
-	-- server object is gone are pruned by the 30 s cleanup in stealth_takedown_update.
+	-- Restore the hidden-corpse registry. Entries whose server object is gone are pruned
+	-- by the 30 s cleanup in stealth_takedown_update.
 	corpses = {}
 	local saved = m_data and m_data.stealth_corpses
 	if not (saved and type(saved) == "table") then return end
@@ -286,36 +436,12 @@ function load_state(m_data)
 	end
 end
 
-local function reapply_hidden(obj)
-	-- Make a hidden corpse invisible and unlootable again. The engine flags do not
-	-- survive a save/load or the corpse going offline; the registry entry does.
-	if not obj then return end
-	local c = corpses[obj:id()]
-	if not (c and c.hidden) then return end
-	if not (IsStalker(obj) and not alive(obj)) then return end
-	pcall(function() obj:set_corpse_ready(false) end)
-	pcall(function() obj:set_visible(false) end)
-end
-
-local function on_object_net_spawn(obj)
-	-- A hidden corpse came online (level load or entering the online radius)
-	if obj and corpses[obj:id()] then reapply_hidden(obj) end
-end
-
 local function on_first_update()
-	-- Level objects are online now: re-hide every restored corpse already present
-	local restored = 0
-	for id, c in pairs(corpses) do
-		if c.hidden then
-			local obj = level.object_by_id(id)
-			if obj then
-				reapply_hidden(obj)
-				restored = restored + 1
-			end
-		end
-	end
-	if restored > 0 then
-		stealth_log.log("Corpse hiding: re-hid " .. restored .. " restored corpse(s) after load", "SYSTEM")
+	hide_key_down, hiding = false, nil
+	local n = 0
+	for _, c in pairs(corpses) do if c.hidden then n = n + 1 end end
+	if n > 0 then
+		stealth_log.log("Corpse hiding: " .. n .. " hidden corpse(s) restored from the save", "SYSTEM")
 	end
 end
 
@@ -327,7 +453,8 @@ function on_game_start()
 	RegisterScriptCallback("save_state", save_state)
 	RegisterScriptCallback("load_state", load_state)
 	RegisterScriptCallback("actor_on_first_update", on_first_update)
-	RegisterScriptCallback("game_object_on_net_spawn", on_object_net_spawn)  -- Modded exes callback (already used by stealth_noise)
+	RegisterScriptCallback("on_key_press", on_key_press)                      -- Hide key held...
+	RegisterScriptCallback("on_key_release", on_key_release)                  -- ...and released
 end
 
 -- Export local functions for unit testing

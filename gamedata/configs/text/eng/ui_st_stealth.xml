@@ -198,6 +198,19 @@
 		<text>Mutants detect a bleeding actor faster. They can smell blood.</text>
 	</string>
 
+	<string id="ui_mcm_stealth_scent_trail">
+		<text>Blood trail tracking</text>
+	</string>
+	<string id="ui_mcm_stealth_scent_trail_desc">
+		<text>Requires Blood scent. While you bleed you leave a scent trail. A hostile mutant that comes across it follows it toward you: it runs on a fresh trail, walks on an old one and creeps when it gets close. The trail fades with time and rain washes it out faster. At most 4 mutants follow it at once.</text>
+	</string>
+	<string id="ui_mcm_stealth_scent_trail_time">
+		<text>Blood trail duration (s)</text>
+	</string>
+	<string id="ui_mcm_stealth_scent_trail_time_desc">
+		<text>How many seconds each point of the blood trail keeps its scent (shorter in the rain).</text>
+	</string>
+
 	<string id="ui_mcm_stealth_glare">
 		<text>Flashlight glare</text>
 	</string>
@@ -237,7 +250,28 @@
 		<text>Hide corpses</text>
 	</string>
 	<string id="ui_mcm_stealth_hide_corpse_desc">
-		<text>Crouch next to a fresh corpse while facing it to hide it. Hidden corpses are never found by other stalkers.</text>
+		<text>Crouch next to a body, face it and hold the hide key for 3 seconds (a hostile stalker that sees you interrupts it). The body stays where it is and can still be looted; drag it somewhere dark first with the use key. NPCs ignore a hidden body until one walks right up to it or lights it with a torch, or until the body is moved.</text>
+	</string>
+	<string id="ui_mcm_stealth_hide_corpse_key">
+		<text>Hide body key</text>
+	</string>
+	<string id="ui_mcm_stealth_hide_corpse_key_desc">
+		<text>Key to hold (crouched, facing a body) to hide it. Default K. Set to 0 in MCM to unbind it.</text>
+	</string>
+	<string id="st_stealth_corpse_hiding">
+		<text>Hiding the body</text>
+	</string>
+	<string id="st_stealth_corpse_hidden">
+		<text>Body hidden</text>
+	</string>
+	<string id="st_stealth_corpse_interrupted">
+		<text>You are seen: hiding interrupted</text>
+	</string>
+	<string id="st_stealth_corpse_uncovered">
+		<text>The body is no longer hidden</text>
+	</string>
+	<string id="st_stealth_corpse_found">
+		<text>Someone found a hidden body</text>
 	</string>
 
 	<string id="ui_mcm_stealth_squad_weapon_warn">

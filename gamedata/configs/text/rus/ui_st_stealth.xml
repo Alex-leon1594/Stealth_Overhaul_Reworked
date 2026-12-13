@@ -193,6 +193,19 @@
 		<text>Мутанты быстрее обнаруживают персонажа с кровотечением. Они чуют запах крови.</text>
 	</string>
 
+	<string id="ui_mcm_stealth_scent_trail">
+		<text>Выслеживание по следу крови</text>
+	</string>
+	<string id="ui_mcm_stealth_scent_trail_desc">
+		<text>Требует «Запах крови». Пока вы истекаете кровью, за вами остаётся пахучий след. Враждебный мутант, наткнувшийся на него, идёт по нему к вам: бежит по свежему следу, идёт шагом по старому и подкрадывается вблизи. След со временем выветривается, а дождь смывает его быстрее. По следу одновременно идут не более 4 мутантов.</text>
+	</string>
+	<string id="ui_mcm_stealth_scent_trail_time">
+		<text>Длительность следа крови (с)</text>
+	</string>
+	<string id="ui_mcm_stealth_scent_trail_time_desc">
+		<text>Сколько секунд каждая точка следа крови сохраняет запах (в дождь меньше).</text>
+	</string>
+
 	<string id="ui_mcm_stealth_glare">
 		<text>Ослепление фонарем</text>
 	</string>
@@ -232,7 +245,28 @@
 		<text>Прятать трупы</text>
 	</string>
 	<string id="ui_mcm_stealth_hide_corpse_desc">
-		<text>Присядьте рядом со свежим трупом, повернувшись к нему лицом, чтобы спрятать его. Спрятанные трупы не будут обнаружены другими сталкерами.</text>
+		<text>Присядьте рядом с телом, посмотрите на него и удерживайте клавишу укрытия 3 секунды (враждебный сталкер, который вас видит, прерывает это). Тело остаётся на месте, его можно обыскать; сначала оттащите его в тёмное место клавишей использования. NPC не замечают спрятанное тело, пока кто-нибудь не подойдёт к нему вплотную или не осветит его фонарём, или пока тело не сдвинут.</text>
+	</string>
+	<string id="ui_mcm_stealth_hide_corpse_key">
+		<text>Клавиша укрытия тел</text>
+	</string>
+	<string id="ui_mcm_stealth_hide_corpse_key_desc">
+		<text>Клавиша, которую нужно удерживать (сидя, глядя на тело), чтобы спрятать его. По умолчанию K. Установите 0 в MCM, чтобы отключить.</text>
+	</string>
+	<string id="st_stealth_corpse_hiding">
+		<text>Прячем тело</text>
+	</string>
+	<string id="st_stealth_corpse_hidden">
+		<text>Тело спрятано</text>
+	</string>
+	<string id="st_stealth_corpse_interrupted">
+		<text>Вас заметили: укрытие прервано</text>
+	</string>
+	<string id="st_stealth_corpse_uncovered">
+		<text>Тело больше не спрятано</text>
+	</string>
+	<string id="st_stealth_corpse_found">
+		<text>Кто-то нашёл спрятанное тело</text>
 	</string>
 
 	<string id="ui_mcm_stealth_squad_weapon_warn">

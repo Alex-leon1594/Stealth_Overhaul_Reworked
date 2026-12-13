@@ -1,4 +1,4 @@
-# Stealth_Overhaul_Reworked_v5.40
+# Stealth_Overhaul_Reworked_v5.41
 
 Complete stealth overhaul for **STALKER Anomaly** (GAMMA-compatible).
 Based on the classic addon **«Stealth 2.0.1»** (by xcvb), extended with a full package of new stealth mechanics: view range and fog, footstep noise, a new stealth HUD, silent takedowns and a redesigned detection formula.
@@ -51,11 +51,13 @@ Based on the classic addon **«Stealth 2.0.1»** (by xcvb), extended with a full
   - NPC night adaptation: in dark zones, NPCs coming from bright areas take a moment to adjust (×0.6 detection).
   - Your own flashlight pointed at an NPC's back massively blinds them (×0.55, marks them as suspicious).
 - **Scent system** — mutated animals track you by blood: the more you bleed, the farther they smell you (up to ~60 m).
+  - **Blood trail** (`stealth_scent.script`, MCM `scent_trail`): while you bleed you leave a scent trail. A hostile mutant that comes across it follows it toward you, even after you stop bleeding: it runs on a fresh trail, walks on an old one and creeps when it gets close. Each point of the trail keeps its scent for `scent_trail_time` seconds (90 by default), less in the rain; at most 4 mutants follow it at once, each for up to 2 minutes. Mutants that other scripts control (story mutants, companions, squads on the move) never follow it, and as soon as a mutant spots you the normal combat AI (and AlifeTactics, if installed) takes over.
+  - Works on its own and alongside visual blood mods such as *Dynamic Player Blood Trail*: the trail comes from how much you bleed, not from the decals on the ground.
 - **Community perception** — factions perceive you differently: Military 1.3, Mercenaries / Monolith / Sin 1.2, Duty / Freedom 1.1, loners 1.0, Bandits 0.95, Renegades 0.9, Ecologists 0.85.
 - **Silent takedowns** (`stealth_takedown.script`)
   - Crouch, knife equipped, sneak behind an NPC who hasn't noticed you → the next knife swing is a silent kill.
   - Kills fire the same callbacks as *Stealth Kill Detection Fix* (`npc_on_death_callback` with the weapon as killer so NPCs don't aggro, plus `npc_on_silent_kill_callback` and the `silent_kills` statistic) — quests, loot and stats see your silent kills. Safe `pcall` guards make this a no-op if the fix isn't installed.
-  - Hide corpses: crouch and look at a dead body for 1.5 s to remove it from the world (no alarm, no detection). Hidden corpses survive save/load — they are re-hidden and keep suppressing danger reactions after a reload.
+  - Hide bodies: crouch next to a body, face it and **hold the hide key** (MCM `hide_corpse_key`, default K) for 3 s; the progress shows at the bottom of the screen and a hostile stalker that sees you interrupts it. The body stays where it is and can still be looted: drag it somewhere dark first with the use key. NPCs ignore a hidden body until one walks right up to it (3 m) or lights it with a torch (15 m), or until the body is moved from where it was hidden. The hidden state and the hiding spot survive save/load.
 - **Whole-camp weapon warnings** (`stealth_meet.script`, MCM `squad_weapon_warn`)
   - In vanilla only squad leaders tell you to put your weapon away. With this option every neutral NPC near you does, with one voice per campfire, and up close they keep aiming at you instead of turning away. Turn it off for the vanilla behaviour.
 - **Compatibility check** (`stealth_compat.script`)
@@ -122,12 +124,15 @@ Based on the classic addon **«Stealth 2.0.1»** (by xcvb), extended with a full
 | `noise_handoff` | ON | Delegate hostile footstep alerts to AlifeTactics when installed (no double alerting); the noise meter then shows AT's radius |
 | `noise_hostile_only` | ON | Only NPCs whose faction is hostile to you react to your footsteps (neutrals/friends ignore them — no more alert spam when walking near neutrals) |
 | `scent` | ON | Mutants smell your blood |
+| `scent_trail` | ON | Hostile mutants follow your blood trail (needs `scent`) |
+| `scent_trail_time` | 90 | Seconds each point of the blood trail keeps its scent (30–300, shorter in the rain) |
 | `glare` | ON | Flashlight blindness / backlight glare |
 | `adaptation` | ON | NPC eyes adapt between light and dark zones |
 | `community` | ON | Faction-specific perception |
 | `npc_nvg` | ON | NPCs with active NVGs see better at night |
 | `takedown` | ON | Enable silent knife takedowns |
-| `hide_corpse` | ON | Enable corpse hiding (crouch + stare 1.5 s) |
+| `hide_corpse` | ON | Enable body hiding (crouch, face the body, hold the hide key 3 s) |
+| `hide_corpse_key` | K | Key to hold to hide a body (0 = unbound, set in MCM) |
 | `squad_weapon_warn` | ON | Every neutral squad member near you tells you to put your weapon away, not only the leader (vanilla). One voice per campfire, whatever their squad; up close they keep aiming at you instead of turning away |
 | `monster_alarm_radius` | 150 m | Radius: monsters that spot you alarm nearby stalkers (0 = disabled, 0–300) |
 | `monster_alarm_dur` | 4 s | Duration of the monster alarm boost (0–10 s) |
@@ -146,6 +151,7 @@ gamedata/scripts/
 ├── stealth_takedown.script       Silent kills, corpse hiding
 ├── stealth_meet.script           Optional: whole neutral squads react to a drawn weapon (wraps xr_meet.init_meet)
 ├── stealth_nvg.script            NPC NVG system (rank-gated, eye dot particle, headlamp off)
+├── stealth_scent.script          Blood trail: records where you bled, hostile mutants follow it
 ├── stealth_compat.script         Load-time check: replaced scripts/texts, original addon still active
 ├── camp_lum.script               Safety stub: keeps older visual_memory_manager copies (Atmospherics, Stealth Crash Fix) from crashing
 ├── visual_memory_manager.script  Core detection formula (overrides Stealth 2.0.1), campfire lighting
@@ -201,7 +207,7 @@ Compatible with the GAMMA Alife pack (updated for **AlifeTactics 1.3.0** and **x
 - **AlifeBalance 1.1.5** — no interaction (smart/squad balance only).
 - **AlifeGuard 1.4.0** — no interaction (NPC guarding/sanitizer).
 - **AlifeTactics, details:**
-  - **Hidden corpses** never trigger danger, even under AT: the suppression lives in a global `npc_on_eval_danger` subscriber (`stealth_takedown.script`) that fires under vanilla, this mod's, or AT's danger evaluator.
+  - **Hidden corpses** never trigger danger until an NPC finds them, even under AT: the suppression lives in a global `npc_on_eval_danger` subscriber (`stealth_takedown.script`) that fires under vanilla, this mod's, or AT's danger evaluator.
   - **Footstep noise**: when AT's movement-noise is enabled (MCM `noise_handoff`, default ON), stalker footstep alerting is delegated to AT (`at_sound.script`), avoiding duplicate stamping; this mod keeps its HUD noise bar (showing AT's footstep radius), item-drop noise and monster alarms.
   - **Squad disclosure gate** (`stealth_noise.script`, MCM `at_disclosure_gate`, default ON): actor disclosures through xlibs only go through when the NPC can actually see the actor or is already fighting him. NPC-vs-NPC disclosures pass through untouched.
   - AT's knife-miss alert and this mod's takedown coexist: a takedown kills the target, so AT finds no living target to alert.
@@ -235,6 +241,20 @@ When reporting a problem, attach `stealth_overhaul.log` together with the engine
 - Outfit noise stats are read from the `noise_k` line in the outfit section (add it to any outfit to make it quieter/louder).
 
 ## Changelog
+
+### 2026-12-12 — v5.41: mutants follow blood trails, body hiding redone
+
+- **Body hiding redone** (`stealth_takedown.script`, new MCM key `hide_corpse_key`, default K).
+  - Before, the hiding never worked as described: the calls that should make the body disappear and unlootable do not exist in the engine and failed silently, so the body stayed in plain sight and NPCs simply ignored it forever. It also started on its own when you crouched to loot a body for 1.5 s, and it worked in front of enemies.
+  - Now you crouch next to the body, face it and hold the hide key for 3 s, with the progress at the bottom of the screen. A hostile stalker that sees you interrupts it (2 s before you can try again).
+  - The body stays in the world and can be looted. NPCs ignore a hidden body until one walks right up to it (3 m) or lights it with a torch (15 m), or until it is moved more than 3 m from where it was hidden: drag it somewhere dark first with the use key, then hide it.
+  - Messages in English, Spanish and Russian ("Body hidden", "You are seen: hiding interrupted", "Someone found a hidden body"...).
+- **New: mutants follow your blood trail** (MCM `scent_trail`, default ON, and `scent_trail_time`, default 90 s), suggested by a player.
+  - While you bleed, a scent trail is recorded every 3 m. A hostile mutant that comes close to a fresh part of it follows it toward the newest part, even after you stop bleeding: it runs on a fresh trail, walks on an old one and creeps in the last 20 m.
+  - The scent carries 6 m (light bleeding) to 25 m (heavy bleeding) from each point and fades with time; rain washes it out up to 60% faster. A mutant on the trail detects you 1.5× faster.
+  - At most 4 mutants follow it at once, each for up to 2 minutes, then it ignores the trail for a minute. A mutant that cannot get closer (blocked path) gives up.
+  - Only mutants nobody else controls follow it: no story mutants, companions, mutants under a scripted scheme or squads on the move. When the mutant spots you or anything else to fight, the normal combat AI takes over, AlifeTactics' mutant combat included.
+  - Independent of visual blood mods, and compatible with *Dynamic Player Blood Trail*.
 
 ### 2026-12-09 — v5.40: danger crash fix
 

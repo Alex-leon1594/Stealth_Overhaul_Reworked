@@ -41,12 +41,15 @@ local defaults = {          -- Fallback values used when MCM is not installed
 	["noise_handoff"] = true,  -- Delegate hostile footstep alerts to AlifeTactics (auto-detect)
 	["noise_hostile_only"] = true,  -- Only factions hostile to the actor react to footsteps (neutrals/friends ignore them)
 	["scent"] = true,       -- Mutants smell your blood
+	["scent_trail"] = true, -- Mutants follow your blood trail
+	["scent_trail_time"] = 90,  -- Seconds a blood trail keeps its scent
 	["glare"] = true,       -- Flashlight blindness / backlight glare
 	["adaptation"] = true,  -- NPC eyes adapt between light and dark
 	["community"] = true,   -- Faction-specific perception
 	["npc_nvg"] = true,     -- NPCs with active NVGs see better at night
 	["takedown"] = true,    -- Enable silent knife takedowns
 	["hide_corpse"] = true, -- Enable corpse hiding
+	["hide_corpse_key"] = DIK_keys.DIK_K,  -- Hold to hide a body (0 = unbound)
 	["squad_weapon_warn"] = true,   -- Whole neutral squads (not only the leader) tell you to put your weapon away
 	["monster_alarm_radius"] = 150,  -- Radius in metres: monsters that spot you alert nearby stalkers (0 = disabled)
 	["monster_alarm_dur"] = 4000,    -- Duration (ms) of the monster alarm boost
@@ -131,12 +134,15 @@ function on_mcm_load()
 			{id = "noise_handoff", type = "check", val = 1, def = true},                        -- Checkbox: AlifeTactics handoff
 			{id = "noise_hostile_only", type = "check", val = 1, def = true},                    -- Checkbox: only hostile factions react to footsteps
 			{id = "scent", type = "check", val = 1, def = true},                                -- Checkbox: scent system
+			{id = "scent_trail", type = "check", val = 1, def = true},                          -- Checkbox: mutants follow the blood trail
+			{id = "scent_trail_time", type = "track", val = 2, min=30,max=300,step=10, def = 90},  -- Slider: trail scent lifetime (s)
 			{id = "glare", type = "check", val = 1, def = true},                                -- Checkbox: flashlight glare
 			{id = "adaptation", type = "check", val = 1, def = true},                           -- Checkbox: eye adaptation
 			{id = "community", type = "check", val = 1, def = true},                            -- Checkbox: faction perception
 			{id = "npc_nvg", type = "check", val = 1, def = true},                              -- Checkbox: NPC NVG system
 			{id = "takedown", type = "check", val = 1, def = true},                             -- Checkbox: silent takedowns
 			{id = "hide_corpse", type = "check", val = 1, def = true},                          -- Checkbox: corpse hiding
+			{id = "hide_corpse_key", type = "key_bind", val = 2, def = DIK_keys.DIK_K, text = "ui_mcm_stealth_hide_corpse_key"},  -- Hotkey: hold to hide a body
 			{id = "squad_weapon_warn", type = "check", val = 1, def = true},                    -- Checkbox: whole squad reacts to a drawn weapon
 			{id= "divider_d", type = "line" },
 			{id = "monster_alarm_radius", type = "track", val = 2, min=0,max=300,step=5, def = 150},  -- Slider: monster alarm radius (0 = off)

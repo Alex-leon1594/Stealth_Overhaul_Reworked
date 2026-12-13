@@ -1,0 +1,317 @@
+-- Stealth Overhaul Reworked: blood trail tracking
+--
+-- While the actor bleeds, a scent trail is recorded on the ground (one point every few metres).
+-- A hostile mutant that comes close to a fresh point picks the trail up and follows it toward
+-- the newest points, walking or running depending on how fresh the scent is and creeping when
+-- it gets close. The scent fades with time (faster in the rain) and with distance, so a trail
+-- that is old, weak or washed out is lost.
+--
+-- How the mutant is moved: the vanilla script control of monsters (xr_logic.mob_capture + a move
+-- action), the same one bind_monster uses for squads on the move. Only mutants nobody else
+-- scripts are used (no logic scheme holding the monster, no squad on the move, no story or
+-- companion mutant). As soon as the mutant has an enemy (it saw or heard the actor, or anything
+-- else), bind_monster releases the control and the engine brain (and AlifeTactics' mutant combat
+-- driver, when installed) takes over the fight.
+--
+-- Independent of any visual blood mod: the trail is recorded from the actor's bleeding value,
+-- not from decals on the ground.
+
+STEALTH_REWORKED = true  -- Marker checked by stealth_compat.script (this file is Stealth Overhaul Reworked's own)
+
+local BLEED_MIN     = 0.05    -- Same bleeding threshold as the blood scent in visual_memory_manager
+local POINT_STEP    = 3       -- Metres the actor moves before a new trail point is dropped
+local MAX_POINTS    = 60      -- Trail length cap (oldest points are dropped first)
+local RECORD_MS     = 500     -- How often the actor's position is sampled
+local SCAN_MS       = 1000    -- How often mutants sniff and trackers are steered
+local MAX_TRACKERS  = 4       -- Mutants following the trail at the same time
+local TRACK_MAX_MS  = 120000  -- A mutant gives up after this long
+local COOLDOWN_MS   = 60000   -- ...and ignores the trail for this long after giving up
+local STUCK_MS      = 8000    -- No progress toward the target for this long = path blocked, give up
+local LEAD_DIST     = 20      -- Each move goes this far ahead along the trail
+local ARRIVE_DIST   = 2.5     -- Close enough to a trail point to count as reached
+local CREEP_DIST    = 20      -- Within this distance of the actor the mutant creeps (move.steal)
+local FRESH_MS      = 30000   -- Scent younger than this makes the mutant run
+local TRACK_DETECT_MULT = 1.5 -- Detection multiplier for a mutant that is following the trail (read by vmm)
+local NO_VERTEX     = 4294967295
+
+trail = {}       -- Array, oldest first: {n = serial, pos = vector, lvid = number, t = ms, s = strength 0..1}
+trackers = {}    -- Mutant id -> {since, idx = target point serial, last_d, progress_t, captured}
+local serial = 0  -- Stable id of each trail point (its time stamp changes while blood pools there)
+local cooldown = {}   -- Mutant id -> time_global() until which it ignores the trail
+local last_record, last_scan = 0, 0
+local excluded_cls = nil
+
+local function cfg(key)
+	return stealth_mcm and stealth_mcm.get_config(key)
+end
+
+local function enabled()
+	return cfg("scent") and cfg("scent_trail")
+end
+
+function lifetime_ms()
+	-- How long a point keeps its scent; rain washes it out faster (up to 60% shorter).
+	local life = (tonumber(cfg("scent_trail_time")) or 90) * 1000
+	local rain = 0
+	if level and level.rain_factor then
+		local ok, r = pcall(level.rain_factor)
+		rain = ok and tonumber(r) or 0
+	end
+	return life * (1 - 0.6 * math.min(math.max(rain, 0), 1))
+end
+
+function smell_radius(point, now, life)
+	-- Distance at which a mutant smells a trail point: grows with the blood lost there and
+	-- shrinks as the scent ages. 0 once the point has faded.
+	local age = now - point.t
+	if age >= life then return 0 end
+	return (5 + point.s * 20) * (1 - age / life)   -- 6 m (light bleeding) to 25 m (heavy), fresh
+end
+
+function is_tracking(id)
+	return id ~= nil and trackers[id] ~= nil
+end
+
+function clear()
+	trail = {}
+	for id in pairs(trackers) do
+		local obj = level and level.object_by_id and level.object_by_id(id)
+		if obj and trackers[id].captured and obj:alive() and obj:get_script() then
+			pcall(xr_logic.mob_release, obj)
+		end
+	end
+	trackers = {}
+	cooldown = {}
+end
+
+------------------------------------------------------------------ trail recording
+function record(now)
+	local a = db.actor
+	if not (a and a:alive()) then return end
+	local bleed = tonumber(a.bleeding) or 0
+	if bleed <= BLEED_MIN then return end
+	local pos = a:position()
+	local last = trail[#trail]
+	if last and last.pos:distance_to(pos) < POINT_STEP then
+		-- Standing still while bleeding: the blood pools, the scent there gets fresher and stronger
+		last.t = now
+		if bleed > last.s then last.s = math.min(bleed, 1) end
+		return
+	end
+	local lvid = a.level_vertex_id and a:level_vertex_id() or NO_VERTEX
+	local p = vector():set(pos)
+	if lvid ~= NO_VERTEX and level.vertex_position then
+		p = level.vertex_position(lvid)   -- On the AI mesh, so the mutant can walk to it
+	end
+	serial = serial + 1
+	trail[#trail + 1] = {n = serial, pos = p, lvid = lvid, t = now, s = math.min(bleed, 1)}
+	if #trail > MAX_POINTS then table.remove(trail, 1) end
+end
+
+local function expire(now, life)
+	while trail[1] and now - trail[1].t >= life do table.remove(trail, 1) end
+end
+
+------------------------------------------------------------------ which mutants may follow
+local function is_excluded_class(obj)
+	if not excluded_cls then
+		excluded_cls = {}
+		for _, n in ipairs({"poltergeist_s", "poltergeist", "psy_dog_phantom_s", "psy_dog_phantom", "phantom"}) do
+			if clsid and clsid[n] then excluded_cls[clsid[n]] = true end
+		end
+	end
+	return excluded_cls[obj:clsid()] == true
+end
+
+local function squad_on_the_move(obj)
+	-- bind_monster drives the members of a squad heading to a target (current_action 0):
+	-- that control belongs to the squad, not to us.
+	local squad = get_object_squad and get_object_squad(obj)
+	return squad ~= nil and squad.current_action == 0
+end
+
+function can_track(obj, now)
+	if not (obj and obj:alive() and IsMonster(obj)) then return false end
+	local id = obj:id()
+	if (cooldown[id] or 0) > now then return false end
+	if is_excluded_class(obj) then return false end
+	if not stealth_util.is_hostile_to_actor(obj) then return false end
+	if obj:get_enemy() then return false end                 -- Already fighting: the brain owns it
+	if obj:get_script() then return false end                -- Scripted by a scheme or its squad
+	if obj:has_info("npcx_is_companion") then return false end
+	if get_object_story_id and get_object_story_id(id) then return false end
+	if xcreature and xcreature.is_companion then
+		local ok, comp = pcall(xcreature.is_companion, obj)
+		if ok and comp then return false end
+	end
+	if squad_on_the_move(obj) then return false end
+	return true
+end
+
+------------------------------------------------------------------ steering
+function newest_smelled(pos, now, life)
+	-- Index of the newest trail point the mutant at `pos` can smell, or nil.
+	for i = #trail, 1, -1 do
+		local p = trail[i]
+		local r = smell_radius(p, now, life)
+		if r > 0 and p.pos:distance_to(pos) <= r then return i end
+	end
+	return nil
+end
+
+function lead_point(k)
+	-- From point k, the point LEAD_DIST metres further along the trail (or the newest one).
+	local dist, j = 0, k
+	while j < #trail do
+		local step = trail[j].pos:distance_to(trail[j + 1].pos)
+		if dist + step > LEAD_DIST then break end
+		dist = dist + step
+		j = j + 1
+	end
+	return j
+end
+
+local function index_of(n)
+	for i = #trail, 1, -1 do
+		if trail[i].n == n then return i end
+	end
+	return nil
+end
+
+local function stop(id, obj, reason, now)
+	local tr = trackers[id]
+	trackers[id] = nil
+	cooldown[id] = now + COOLDOWN_MS
+	if tr and tr.captured and obj and obj:alive() and obj:get_script() and not obj:get_enemy() and not squad_on_the_move(obj) then
+		pcall(xr_logic.mob_release, obj)
+	end
+	stealth_log.count("scent_trail_" .. reason)
+	stealth_log.debug("SCENT", "Mutant %d stopped following the blood trail (%s, %.0fs)", id, reason, tr and (now - tr.since) / 1000 or 0)
+end
+
+local function move_to(obj, point, now, life)
+	local m = move.walk_fwd
+	local a = db.actor
+	if a and obj:position():distance_to(a:position()) < CREEP_DIST then
+		m = move.steal                                       -- Close to the prey: creep
+	elseif now - point.t < math.min(FRESH_MS, life / 2) then
+		m = move.run_fwd                                     -- Fresh scent: run
+	end
+	xr_logic.mob_capture(obj, true)
+	if point.lvid ~= NO_VERTEX then
+		action(obj, move(m, point.lvid, point.pos), cond(cond.move_end))
+	else
+		action(obj, move(m, point.pos), cond(cond.move_end))
+	end
+end
+
+local function steer(id, obj, tr, now, life)
+	local pos = obj:position()
+	local k = newest_smelled(pos, now, life)
+	local cur = tr.idx and index_of(tr.idx)
+	if not k and not cur then return "lost" end              -- Scent faded under its nose
+	if k and cur and k < cur then k = cur end                -- Never turn back along the trail
+	k = k or cur
+	local target = lead_point(k)
+	local tp = trail[target]
+	local d = pos:distance_to(tp.pos)
+	if target == #trail and d <= ARRIVE_DIST then return "end" end   -- Reached the freshest point: nothing more to follow
+	if tr.last_d == nil or d < tr.last_d - 1 or tr.idx ~= tp.n then
+		tr.last_d, tr.progress_t = d, now                    -- Making progress (or a new target)
+	elseif now - tr.progress_t > STUCK_MS then
+		return "stuck"
+	end
+	if tr.idx ~= tp.n or not obj:action() then
+		tr.idx = tp.n
+		local ok = pcall(move_to, obj, tp, now, life)
+		if not ok then return "error" end
+		tr.captured = true
+	end
+	return nil
+end
+
+------------------------------------------------------------------ main loop
+function scan(now)
+	local life = lifetime_ms()
+	expire(now, life)
+
+	-- Steer (or drop) the mutants already on the trail
+	for id, tr in pairs(trackers) do
+		local obj = level.object_by_id(id)
+		if not (obj and obj:alive()) then
+			trackers[id] = nil
+		elseif obj:get_enemy() then
+			trackers[id] = nil                                -- Found something to fight: the brain takes over
+			cooldown[id] = now + COOLDOWN_MS
+			stealth_log.count("scent_trail_found")
+			stealth_log.debug("SCENT", "Mutant %d left the blood trail to fight", id)
+		elseif squad_on_the_move(obj) or (tr.captured and not obj:get_script()) then
+			trackers[id] = nil                                -- Someone else took the control
+		elseif now - tr.since > TRACK_MAX_MS then
+			stop(id, obj, "timeout", now)
+		else
+			local why = steer(id, obj, tr, now, life)
+			if why then stop(id, obj, why, now) end
+		end
+	end
+
+	-- New mutants picking the trail up
+	if #trail == 0 then return end
+	local count = 0
+	for _ in pairs(trackers) do count = count + 1 end
+	if count >= MAX_TRACKERS then return end
+	local registry = stealth_noise and stealth_noise.online_npcs or {}
+	for id in pairs(registry) do
+		if count >= MAX_TRACKERS then break end
+		if not trackers[id] then
+			local obj = level.object_by_id(id)
+			if can_track(obj, now) then
+				local k = newest_smelled(obj:position(), now, life)
+				if k then
+					local tr = {since = now}
+					trackers[id] = tr
+					count = count + 1
+					stealth_log.count("scent_trail_starts")
+					stealth_log.log(string.format("Mutant %d (%s) picked up the blood trail (point %ds old, strength %.2f, %.1fm from the actor)",
+						id, obj:section(), math.floor((now - trail[k].t) / 1000), trail[k].s,
+						db.actor and obj:position():distance_to(db.actor:position()) or -1), "SCENT")
+					local why = steer(id, obj, tr, now, life)
+					if why then stop(id, obj, why, now) end
+				end
+			end
+		end
+	end
+end
+
+function update()
+	local now = time_global()
+	if not enabled() then
+		if next(trail) or next(trackers) then clear() end
+		return
+	end
+	if now - last_record >= RECORD_MS then
+		last_record = now
+		record(now)
+	end
+	if now - last_scan >= SCAN_MS then
+		last_scan = now
+		if #trail > 0 or next(trackers) then scan(now) end
+	end
+end
+
+function detection_mult(id)
+	-- Read by visual_memory_manager: a mutant following the trail is on the hunt.
+	return is_tracking(id) and TRACK_DETECT_MULT or 1
+end
+
+local function on_level_start()
+	-- Trail points belong to the level they were dropped on. The mutants of the old level are
+	-- going away (or were never scripted on a new one), so nothing is released here.
+	trail, trackers, cooldown = {}, {}, {}
+end
+
+function on_game_start()
+	RegisterScriptCallback("actor_on_update", stealth_log.guard("stealth_scent.update", update))
+	RegisterScriptCallback("actor_on_first_update", on_level_start)
+	RegisterScriptCallback("actor_on_net_destroy", on_level_start)
+end

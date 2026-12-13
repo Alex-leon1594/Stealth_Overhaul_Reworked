@@ -418,6 +418,9 @@ local function evaluate_visible(npc,who,time_delta,time_quant,luminocity,velocit
 		if bleed > 0.05 and distance < (20 + bleed * 40) then  -- Close enough for the scent to carry
 			danger_mult = danger_mult * (1 + bleed * 2)  -- More blood = easier to smell
 		end
+		if stealth_scent and stealth_scent.detection_mult then  -- Following the blood trail: on the hunt
+			danger_mult = danger_mult * stealth_scent.detection_mult(npc:id())
+		end
 	end
 
 	local scheme_mult = 1                            -- Multiplier based on the NPC's current AI scheme
