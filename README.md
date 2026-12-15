@@ -196,7 +196,7 @@ The mod checks this at load time and warns you on screen (see Installation), but
 | *290- Atmospherics Shaders Weathers and Reshade* (Hippobot, GAMMA) | `visual_memory_manager.script` | This mod's whole vision system is replaced by an old one. Before v5.37, with the original addon disabled, loading a save crashed with `visual_memory_manager.script:54: attempt to index global 'camp_lum' (a nil value)`. |
 | *NPC's can't see through foliage 1.8.2 DLTX* | `visual_memory_manager.script` | Same. The foliage blocking itself works through DLTX configs and keeps working. |
 | *G.A.M.M.A. AI Rework* | `xr_danger.script` | Hidden corpses, noise investigations and AT integration stop working. |
-| *Anti-Lag for GAMMA* | `xr_combat_ignore.script` | Peaceful-NPC protection is lost (its optimization is already built in here). |
+| *Anti-Lag for GAMMA*, older versions only (v0.37 shipped this file; v0.58 no longer does) | `xr_combat_ignore.script` | Peaceful-NPC protection is lost (its optimization is already built in here). |
 | Translation packs: *228- Russian Localization*, *287- G.A.M.M.A. Massive Text Overhaul*, *343- G.A.M.M.A. Traducción Española* | `ui_st_stealth.xml` | The newer MCM options show raw names (`ui_mcm_stealth_...`). |
 
 Compatible with the GAMMA Alife pack (updated for **AlifeTactics 1.3.0** and **xlibs 1.10.1**). Note that this mod overrides four vanilla scripts (`xr_danger`, `xr_combat_ignore`, `visual_memory_manager`, `trans_outfit`); other mods shipping those files conflict in MO2 (see the tables above).
@@ -211,9 +211,15 @@ Compatible with the GAMMA Alife pack (updated for **AlifeTactics 1.3.0** and **x
   - **Footstep noise**: when AT's movement-noise is enabled (MCM `noise_handoff`, default ON), stalker footstep alerting is delegated to AT (`at_sound.script`), avoiding duplicate stamping; this mod keeps its HUD noise bar (showing AT's footstep radius), item-drop noise and monster alarms.
   - **Squad disclosure gate** (`stealth_noise.script`, MCM `at_disclosure_gate`, default ON): actor disclosures through xlibs only go through when the NPC can actually see the actor or is already fighting him. NPC-vs-NPC disclosures pass through untouched.
   - AT's knife-miss alert and this mod's takedown coexist: a takedown kills the target, so AT finds no living target to alert.
-- **Anti-Lag for GAMMA v0.37+** — fully integrated & enhanced:
-  - Both mods include `xr_combat_ignore.script`. This mod integrates Anti-Lag's early distance exit optimization directly into its own logic, eliminating expensive callbacks and memory calls on distant targets while retaining full peaceful NPC protection (`is_peaceful_npc`) and safety nil checks.
-  - In Mod Organizer 2, place **Stealth Overhaul Reworked** below (higher priority than) **Anti-Lag for GAMMA** so this enhanced script takes effect.
+- **Useful Idiots** (GAMMA's *450- Useful Idiots*) — replaces `xr_combat_ignore.is_enemy` at runtime. Its unlocalizer (`unlocalizer_idiots.ltx`) also makes some of `xr_danger`'s local functions public, and it then replaces `is_danger` and `get_danger_time`.
+  - Combat range and enemy memory therefore follow Useful Idiots' rules (`mod_xr_combat_ignore_z_idiots.ltx`: 108 m against stalkers, 84 m against monsters, shorter at night and in rain; unseen enemies are forgotten after 90 s or beyond 160 m).
+  - The stealth rules are unaffected. Hidden corpses, service NPCs and safe zones are checked in this mod's danger evaluator before `is_danger` is called, and Useful Idiots does not touch that evaluator. When you are seen is still decided by this mod's vision system.
+- **GAMMA Anti-Stutter** (third-party) — replaces `stealth_log.log`, `info`, `debug` and `warn` with empty functions. Since v5.41 this mod puts them back (see the log section). Its other fixes do not affect this mod.
+- **Anti-Lag for GAMMA**
+  - **v0.58:** compatible in any load order. It ships none of this mod's files.
+    - Its optimized copies of other GAMMA scripts were checked: sniper posts, companions, campfires, night mutants, emission shelters and some NPC logic. None of them affects the stealth systems.
+    - Night-mutant packs can follow the blood trail like any other pack.
+  - **Older versions (v0.37):** shipped their own `xr_combat_ignore.script`. Its early distance exit is already built into this mod's copy (since v5.19), so place **Stealth Overhaul Reworked** below (higher priority than) **Anti-Lag for GAMMA**.
 
 ## Diagnostic log (`appdata/logs/stealth_overhaul.log`)
 
@@ -231,6 +237,7 @@ In a "Player spotted" line, `sight` is the view-range rule that applied (`in ran
 - **Session end:** totals for the whole session when the actor is destroyed (quit, load, level change).
 - **Errors:** a Lua error in a stealth callback is written with its traceback (also mirrored to the engine log) and no longer breaks the callback chain.
 - The file is moved to `stealth_overhaul.old.log` when it grows past 4 MB. With `debugx` on, per-NPC footstep alerts, script-danger stamps and NVG rolls are also logged.
+- If another mod replaces the logging functions with empty ones (*GAMMA Anti-Stutter* does), they are put back after loading and the log says so once (`COMPAT`).
 
 When reporting a problem, attach `stealth_overhaul.log` together with the engine log (`xray_<user>.log`).
 
@@ -255,6 +262,11 @@ When reporting a problem, attach `stealth_overhaul.log` together with the engine
   - At most 4 mutants follow it at once, each for up to 2 minutes, then it ignores the trail for a minute. A mutant that cannot get closer (blocked path) gives up.
   - Only mutants nobody else controls follow it: no story mutants, companions, mutants under a scripted scheme or squads on the move. When the mutant spots you or anything else to fight, the normal combat AI takes over, AlifeTactics' mutant combat included.
   - Independent of visual blood mods, and compatible with *Dynamic Player Blood Trail*.
+- **The diagnostic log works again with *GAMMA Anti-Stutter*** (`stealth_log.script`).
+  - That mod replaces `stealth_log.log`, `info`, `debug` and `warn` with empty functions to avoid disk writes in combat, so `stealth_overhaul.log` stopped recording events.
+  - This log already writes in batches every 0.25 s. The original functions are now put back after loading and checked again every 0.25 s, and the log says so once (`COMPAT`). To silence the log, turn off `Logging` in MCM.
+- **Documentation:** *Anti-Lag for GAMMA* v0.58 is compatible in any load order. It no longer ships `xr_combat_ignore.script`, which only older versions (v0.37) did.
+- **Compatibility with *Useful Idiots* reviewed** (GAMMA's *450-*): it replaces some combat and danger functions at runtime, but the stealth rules are not affected. See Compatibility.
 
 ### 2026-12-09 — v5.40: danger crash fix
 

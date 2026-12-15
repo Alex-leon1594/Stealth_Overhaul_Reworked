@@ -26,7 +26,7 @@
    - *290- Atmospherics Shaders Weathers and Reshade*;
    - *NPC's can't see through foliage*;
    - *G.A.M.M.A. AI Rework*;
-   - *Anti-Lag for GAMMA*;
+   - *Anti-Lag for GAMMA*, older versions only (v0.58 shares no files with this mod);
    - the translation packs *228-*, *287-* and *343-*.
 
 A few seconds after a save loads, the mod checks its own files. If another mod replaces one of them, or the original Stealth Overhaul is still active, a message on screen names the problem and the fix. No message means everything is in place.
@@ -79,7 +79,7 @@ A few seconds after a save loads, the mod checks its own files. If another mod r
 
 ### Latest updates
 
-- **v5.41:** mutants follow your blood trail, even after you stop bleeding (adjustable in MCM), and body hiding is redone: hold a key for 3 s, and NPCs can still find a hidden body.
+- **v5.41:** mutants follow your blood trail, even after you stop bleeding (adjustable in MCM), and body hiding is redone: hold a key for 3 s, and NPCs can still find a hidden body. The diagnostic log works again with *GAMMA Anti-Stutter*, which silenced it.
 - **v5.40:** fixed a crash in `xr_danger.script` with AlifeTactics, and the same kind of crash is now prevented in every script.
 - **v5.39:** the guards of the scientists' bunker near Yanov fight mutants again instead of letting them attack, and the threat indicators are smaller and more transparent, with a worn look (all adjustable in MCM).
 - **v5.38:** the log explains instant detections (an NPC you hit unseen finds you at once).
@@ -117,7 +117,7 @@ The full changelog is in the README included with the mod.
    - *290- Atmospherics Shaders Weathers and Reshade*;
    - *NPC's can't see through foliage*;
    - *G.A.M.M.A. AI Rework*;
-   - *Anti-Lag for GAMMA*;
+   - *Anti-Lag for GAMMA*, solo las versiones antiguas (la v0.58 no comparte archivos con este mod);
    - los packs de traducción *228-*, *287-* y *343-*.
 
 Unos segundos después de cargar una partida, el mod comprueba sus propios archivos. Si otro mod sustituye alguno, o el Stealth Overhaul original sigue activo, un mensaje en pantalla indica el problema y cómo arreglarlo. Si no sale ningún mensaje, todo está en orden.
@@ -170,7 +170,7 @@ Unos segundos después de cargar una partida, el mod comprueba sus propios archi
 
 ### Últimas actualizaciones
 
-- **v5.41:** los mutantes siguen tu rastro de sangre, aunque hayas dejado de sangrar (ajustable en el MCM), y se rehace la ocultación de cadáveres: se mantiene una tecla 3 s y los NPC aún pueden encontrar el cuerpo.
+- **v5.41:** los mutantes siguen tu rastro de sangre, aunque hayas dejado de sangrar (ajustable en el MCM), y se rehace la ocultación de cadáveres: se mantiene una tecla 3 s y los NPC aún pueden encontrar el cuerpo. El log de diagnóstico vuelve a funcionar con *GAMMA Anti-Stutter*, que lo silenciaba.
 - **v5.40:** se corrige un cierre del juego en `xr_danger.script` con AlifeTactics, y ese tipo de cierre queda prevenido en todos los scripts.
 - **v5.39:** los guardias del búnker de los científicos cerca de Yanov vuelven a pelear contra los mutantes en lugar de dejarse atacar, y los indicadores de amenaza son más pequeños y transparentes, con aspecto desgastado (todo ajustable en el MCM).
 - **v5.38:** el log explica las detecciones instantáneas (un NPC al que hieres sin ser visto te encuentra al momento).
@@ -208,7 +208,7 @@ El changelog completo está en el README incluido con el mod.
    - *290- Atmospherics Shaders Weathers and Reshade*;
    - *NPC's can't see through foliage*;
    - *G.A.M.M.A. AI Rework*;
-   - *Anti-Lag for GAMMA*;
+   - *Anti-Lag for GAMMA*, только старые версии (v0.58 не содержит файлов этого мода);
    - пакеты перевода *228-*, *287-* и *343-*.
 
 Через несколько секунд после загрузки сохранения мод проверяет свои файлы. Если другой мод заменил один из них или оригинальный Stealth Overhaul всё ещё включён, сообщение на экране назовёт проблему и способ её исправить. Нет сообщения — всё в порядке.
@@ -261,7 +261,7 @@ El changelog completo está en el README incluido con el mod.
 
 ### Последние обновления
 
-- **v5.41:** мутанты идут по вашему кровавому следу, даже когда кровотечение остановилось (настраивается в MCM), а сокрытие трупов переделано: нужно удерживать клавишу 3 с, и NPC всё ещё могут найти спрятанное тело.
+- **v5.41:** мутанты идут по вашему кровавому следу, даже когда кровотечение остановилось (настраивается в MCM), а сокрытие трупов переделано: нужно удерживать клавишу 3 с, и NPC всё ещё могут найти спрятанное тело. Журнал диагностики снова работает с *GAMMA Anti-Stutter*, который его отключал.
 - **v5.40:** исправлен вылет в `xr_danger.script` при AlifeTactics; такой же вылет теперь предотвращён во всех скриптах.
 - **v5.39:** охрана бункера учёных возле Янова снова сражается с мутантами, а не позволяет им нападать, а индикаторы угрозы стали меньше и прозрачнее, с потёртым видом (всё настраивается в MCM).
 - **v5.38:** лог объясняет мгновенные обнаружения (NPC, которого вы ранили незамеченным, сразу находит вас).

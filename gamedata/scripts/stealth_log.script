@@ -245,6 +245,35 @@ function stealth_log.throttled(key, interval_ms, category, f, ...)
 	stealth_log.info(category, f, ...)
 end
 
+-- Other mods may overwrite the logging functions: "GAMMA Anti-Stutter" turns log/info/debug/warn
+-- into no-ops to avoid disk writes in combat. Lines here are buffered and written in batches
+-- (FLUSH_INTERVAL_MS), and logging can be switched off in MCM, so the originals are put back.
+local OWN_API = {
+	log = stealth_log.log,
+	info = stealth_log.info,
+	debug = stealth_log.debug,
+	warn = stealth_log.warn,
+}
+local api_restore_reported = false
+
+function stealth_log.restore_api()
+	local replaced = nil
+	for k, fn in pairs(OWN_API) do
+		if stealth_log[k] ~= fn then
+			stealth_log[k] = fn
+			replaced = replaced and (replaced .. ", " .. k) or k
+		end
+	end
+	if replaced then
+		stealth_log.count("log_api_restored")
+		if not api_restore_reported then
+			api_restore_reported = true
+			OWN_API.info("COMPAT", "Another mod (e.g. GAMMA Anti-Stutter) replaced stealth_log.%s; restored. Logging can be turned off in MCM (Logging).", replaced)
+		end
+	end
+	return replaced ~= nil
+end
+
 function stealth_log.count(key, n)
 	counters[key] = (counters[key] or 0) + (n or 1)
 end
@@ -474,6 +503,7 @@ local function on_update()
 	local tg = time_global()
 	if tg - buffer_flush_time >= FLUSH_INTERVAL_MS then
 		buffer_flush_time = tg
+		stealth_log.restore_api()  -- cheap: four comparisons
 		flush_buffer()
 	end
 	if not (enabled() and cached.stats) then return end
@@ -492,6 +522,7 @@ local function on_update()
 end
 
 local function on_first_update()
+	stealth_log.restore_api()
 	session_start_tg = time_global()
 	next_stats = nil
 	frame.last, frame.sec_start, frame.sec_frames = nil, nil, 0
