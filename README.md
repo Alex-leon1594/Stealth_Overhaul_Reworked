@@ -51,8 +51,15 @@ Based on the classic addon **«Stealth 2.0.1»** (by xcvb), extended with a full
   - NPC night adaptation: in dark zones, NPCs coming from bright areas take a moment to adjust (×0.6 detection).
   - Your own flashlight pointed at an NPC's back massively blinds them (×0.55, marks them as suspicious).
 - **Scent system** — mutated animals track you by blood: the more you bleed, the farther they smell you (up to ~60 m).
-  - **Blood trail** (`stealth_scent.script`, MCM `scent_trail`): while you bleed you leave a scent trail. A hostile mutant that comes across it follows it toward you, even after you stop bleeding: it runs on a fresh trail, walks on an old one and creeps when it gets close. Each point of the trail keeps its scent for `scent_trail_time` seconds (90 by default), less in the rain; at most 4 mutants follow it at once, each for up to 2 minutes. Mutants that other scripts control (story mutants, companions, squads on the move) never follow it, and as soon as a mutant spots you the normal combat AI (and AlifeTactics, if installed) takes over.
-  - Works on its own and alongside visual blood mods such as *Dynamic Player Blood Trail*: the trail comes from how much you bleed, not from the decals on the ground.
+  - **Blood trail** (`stealth_scent.script`, MCM `scent_trail`): while you bleed you leave a scent trail. A hostile mutant that comes across it follows it toward you, even after you stop bleeding: it runs on a fresh trail, walks on an old one and creeps when it gets close. Each point of the trail keeps its scent for `scent_trail_time` seconds (90 by default), less in the rain. Mutants that other scripts control (story mutants, companions, squads on the move) never follow it, and as soon as a mutant spots you the normal combat AI (and AlifeTactics, if installed) takes over.
+    - **Noses by species:** dogs, pseudodogs and bloodsuckers smell the trail from 1.5× further and stay on it up to 3 minutes (1.8× at night); boars, fleshes, cats, chimeras, lurkers and giants 1× for 2 minutes; snorks, zombies, burers, controllers, karliks and fractures only 0.6× for 1 minute. Rats and tushkanos ignore it.
+    - **Packs:** the squad mates within 30 m of the mutant that picks the trail up follow it, spread out behind it. At most 2 packs (or lone mutants) and 8 mutants follow it at once. When the leader finds you, the whole pack attacks.
+    - **Search:** when the scent runs out (end of the trail, faded scent, water), the mutant sniffs around the last point for 8–15 s before giving up. Fresher scent puts it back on the trail.
+    - **The trail changes:** deep water (0.3 m or more) washes the blood away and cuts the trail; once you stop bleeding (bandage, medkit, the wound closes), the trail already left smells 40% less. A hungry mutant may leave the trail for a corpse that died less than 5 minutes ago and eat for a while (not snorks, zombies, burers or controllers, and not when you are close).
+    - **Warning:** a short message when something picks up your trail (MCM `scent_trail_warn`, at most once a minute) and the mutant growls (MCM `scent_trail_sound`).
+    - The trail is kept in the save game (same level only).
+  - **Visible blood** (`stealth_blood.script`, MCM `blood_decals`, Modded Exes): standing still while bleeding, a pool of blood grows under you; stepping in blood (your pool or a fresh corpse's) leaves bloody footprints for a few steps, the last ones fainter. The footprints also leave a faint scent, so walking through blood gives you away even when you are not bleeding. The decals last as long as the scent. Without the Modded Exes nothing is drawn and the scent trail works the same.
+  - Works alongside visual blood mods such as *Dynamic Player Blood Trail*: the trail comes from how much you bleed, not from the decals on the ground, and the drops are left to that mod (they are not drawn twice).
 - **Community perception** — factions perceive you differently: Military 1.3, Mercenaries / Monolith / Sin 1.2, Duty / Freedom 1.1, loners 1.0, Bandits 0.95, Renegades 0.9, Ecologists 0.85.
 - **Silent takedowns** (`stealth_takedown.script`)
   - Crouch, knife equipped, sneak behind an NPC who hasn't noticed you → the next knife swing is a silent kill.
@@ -126,6 +133,9 @@ Based on the classic addon **«Stealth 2.0.1»** (by xcvb), extended with a full
 | `scent` | ON | Mutants smell your blood |
 | `scent_trail` | ON | Hostile mutants follow your blood trail (needs `scent`) |
 | `scent_trail_time` | 90 | Seconds each point of the blood trail keeps its scent (30–300, shorter in the rain) |
+| `scent_trail_warn` | ON | Message when a mutant or a pack picks up your blood trail (at most once a minute) |
+| `scent_trail_sound` | ON | The mutant that picks up your trail growls |
+| `blood_decals` | ON | Blood pools and bloody footprints (needs the Modded Exes) |
 | `glare` | ON | Flashlight blindness / backlight glare |
 | `adaptation` | ON | NPC eyes adapt between light and dark zones |
 | `community` | ON | Faction-specific perception |
@@ -151,7 +161,8 @@ gamedata/scripts/
 ├── stealth_takedown.script       Silent kills, corpse hiding
 ├── stealth_meet.script           Optional: whole neutral squads react to a drawn weapon (wraps xr_meet.init_meet)
 ├── stealth_nvg.script            NPC NVG system (rank-gated, eye dot particle, headlamp off)
-├── stealth_scent.script          Blood trail: records where you bled, hostile mutants follow it
+├── stealth_scent.script          Blood trail: records where you bled, hostile mutants (and their packs) follow it
+├── stealth_blood.script          Visible blood: pools where you stand bleeding, bloody footprints
 ├── stealth_compat.script         Load-time check: replaced scripts/texts, original addon still active
 ├── camp_lum.script               Safety stub: keeps older visual_memory_manager copies (Atmospherics, Stealth Crash Fix) from crashing
 ├── visual_memory_manager.script  Core detection formula (overrides Stealth 2.0.1), campfire lighting
@@ -165,6 +176,7 @@ gamedata/configs/
 ├── ai_tweaks/mod_xr_danger_stealth.ltx          DLTX patch for danger inertion/ignore values
 ├── mod_system_stalker_stealth.ltx               DLTX system patch for stalker vision parameters
 ├── mod_system_stalker_zombied_stealth.ltx       DLTX system patch for zombied vision parameters
+├── mod_system_stealth_blood.ltx                 Decal sections for blood pools and footprints
 ├── ui/ui_stealth_hud.xml                        HUD element templates (sizes/positions set by script)
 └── text/eng+rus+spa/ui_st_stealth.xml           Localized strings
 
@@ -173,6 +185,7 @@ gamedata/particles/stealth_nvg/
 ├── nvg_dot_yellow.pe  NVG eye dot — neutrals (yellow)
 └── nvg_dot_red.pe     NVG eye dot — enemies (red)
 gamedata/textures/ui/stealth_hud/               HUD textures (threat arc atlas, panel, meters, icons)
+gamedata/textures/wm/wm_blood_stealth_*.dds     Blood pool and bloody footprint decals (from xcvb's *Blood pools with trails and steps*)
 ```
 
 ## Compatibility
@@ -256,12 +269,19 @@ When reporting a problem, attach `stealth_overhaul.log` together with the engine
   - Now you crouch next to the body, face it and hold the hide key for 3 s, with the progress at the bottom of the screen. A hostile stalker that sees you interrupts it (2 s before you can try again).
   - The body stays in the world and can be looted. NPCs ignore a hidden body until one walks right up to it (3 m) or lights it with a torch (15 m), or until it is moved more than 3 m from where it was hidden: drag it somewhere dark first with the use key, then hide it.
   - Messages in English, Spanish and Russian ("Body hidden", "You are seen: hiding interrupted", "Someone found a hidden body"...).
-- **New: mutants follow your blood trail** (MCM `scent_trail`, default ON, and `scent_trail_time`, default 90 s), suggested by a player.
+- **New: mutants follow your blood trail** (MCM `scent_trail`, default ON, `scent_trail_time`, default 90 s, `scent_trail_warn` and `scent_trail_sound`), suggested by a player.
   - While you bleed, a scent trail is recorded every 3 m. A hostile mutant that comes close to a fresh part of it follows it toward the newest part, even after you stop bleeding: it runs on a fresh trail, walks on an old one and creeps in the last 20 m.
   - The scent carries 6 m (light bleeding) to 25 m (heavy bleeding) from each point and fades with time; rain washes it out up to 60% faster. A mutant on the trail detects you 1.5× faster.
-  - At most 4 mutants follow it at once, each for up to 2 minutes, then it ignores the trail for a minute. A mutant that cannot get closer (blocked path) gives up.
+  - Each species has its own nose: dogs, pseudodogs and bloodsuckers smell it from 1.5× further and stay on it for up to 3 minutes (even better at night); snorks, zombies, burers and controllers only from 0.6× and for 1 minute; rats and tushkanos ignore it.
+  - Packs: the squad mates within 30 m follow the mutant that picked the trail up, spread out behind it, and all attack when it finds you. At most 2 packs (or lone mutants) and 8 mutants at once. Then a mutant ignores the trail for a minute; one that cannot get closer (blocked path) gives up.
+  - When the scent runs out, the mutant sniffs around the last point for 8–15 s before giving up, and goes on if it smells fresher blood.
+  - Deep water cuts the trail; once you stop bleeding, the trail already left smells 40% less. A hungry mutant may stop to eat a fresh corpse on the way.
+  - A short message and a growl warn you when something picks up your trail (each can be turned off). The trail is kept in the save game.
   - Only mutants nobody else controls follow it: no story mutants, companions, mutants under a scripted scheme or squads on the move. When the mutant spots you or anything else to fight, the normal combat AI takes over, AlifeTactics' mutant combat included.
   - Independent of visual blood mods, and compatible with *Dynamic Player Blood Trail*.
+- **New: visible blood** (`stealth_blood.script`, MCM `blood_decals`, default ON, needs the Modded Exes).
+  - Standing still while bleeding, a pool of blood grows under you. Stepping in blood (your pool or a fresh corpse's) leaves bloody footprints for a few steps; they carry a faint scent that mutants can follow.
+  - Pool and boot-print textures from *Blood pools with trails and steps* by xcvb, used with credit (only the unrotated ones: this mod rotates the decals itself). Drops are left to *Dynamic Player Blood Trail*.
 - **The diagnostic log works again with *GAMMA Anti-Stutter*** (`stealth_log.script`).
   - That mod replaces `stealth_log.log`, `info`, `debug` and `warn` with empty functions to avoid disk writes in combat, so `stealth_overhaul.log` stopped recording events.
   - This log already writes in batches every 0.25 s. The original functions are now put back after loading and checked again every 0.25 s, and the log says so once (`COMPAT`). To silence the log, turn off `Logging` in MCM.
@@ -612,6 +632,7 @@ Internal quality pass — no gameplay changes, no save compatibility breaks.
 ## Credits
 
 - **xcvb** — original Stealth 2.0.1 addon
+- **xcvb** — blood pool and bloody footprint textures from *Blood pools with trails and steps* (<https://www.moddb.com/mods/stalker-anomaly/addons/blood-pools-with-trails-and-steps>)
 - **Alundaio** — NPC muzzle flash, terrain camo and campfire lighting ported from *NPC's can't see through foliage 1.8.2 DLTX*
 - Addon page: <https://www.moddb.com/mods/stalker-anomaly/addons/stealth1>
 

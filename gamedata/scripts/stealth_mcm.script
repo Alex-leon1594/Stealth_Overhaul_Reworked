@@ -43,6 +43,9 @@ local defaults = {          -- Fallback values used when MCM is not installed
 	["scent"] = true,       -- Mutants smell your blood
 	["scent_trail"] = true, -- Mutants follow your blood trail
 	["scent_trail_time"] = 90,  -- Seconds a blood trail keeps its scent
+	["scent_trail_warn"] = true,   -- Message when something picks up your blood trail
+	["scent_trail_sound"] = true,  -- The mutant growls when it picks up the trail
+	["blood_decals"] = true,       -- Visible blood pools and bloody footprints (Modded Exes)
 	["glare"] = true,       -- Flashlight blindness / backlight glare
 	["adaptation"] = true,  -- NPC eyes adapt between light and dark
 	["community"] = true,   -- Faction-specific perception
@@ -136,6 +139,9 @@ function on_mcm_load()
 			{id = "scent", type = "check", val = 1, def = true},                                -- Checkbox: scent system
 			{id = "scent_trail", type = "check", val = 1, def = true},                          -- Checkbox: mutants follow the blood trail
 			{id = "scent_trail_time", type = "track", val = 2, min=30,max=300,step=10, def = 90},  -- Slider: trail scent lifetime (s)
+			{id = "scent_trail_warn", type = "check", val = 1, def = true},                     -- Checkbox: warning message
+			{id = "scent_trail_sound", type = "check", val = 1, def = true},                    -- Checkbox: growl on pick-up
+			{id = "blood_decals", type = "check", val = 1, def = true},                         -- Checkbox: pools and footprints
 			{id = "glare", type = "check", val = 1, def = true},                                -- Checkbox: flashlight glare
 			{id = "adaptation", type = "check", val = 1, def = true},                           -- Checkbox: eye adaptation
 			{id = "community", type = "check", val = 1, def = true},                            -- Checkbox: faction perception

@@ -207,13 +207,31 @@
 		<text>Rastreo del rastro de sangre</text>
 	</string>
 	<string id="ui_mcm_stealth_scent_trail_desc">
-		<text>Requiere Olor a sangre. Mientras sangras dejas un rastro de olor. Un mutante hostil que se cruce con él lo sigue hacia ti: corre si el rastro es fresco, camina si es antiguo y se acerca sigilosamente cuando está cerca. El rastro se desvanece con el tiempo y la lluvia lo borra antes. Como máximo 4 mutantes lo siguen a la vez.</text>
+		<text>Requiere Olor a sangre. Mientras sangras dejas un rastro de olor. Un mutante hostil que se cruce con él lo sigue hacia ti, con su manada: corre si el rastro es fresco, camina si es antiguo y se acerca sigilosamente cuando está cerca. Perros y chupasangres lo huelen desde más lejos (más aún de noche); snorks, zombis, burers y controladores solo desde más cerca; las ratas lo ignoran. Cuando se acaba el olor, olfatea los alrededores un rato. El rastro se desvanece con el tiempo, la lluvia lo borra antes, el agua profunda lo corta y huele menos cuando dejas de sangrar. Un mutante hambriento puede dejarlo por un cadáver reciente.</text>
 	</string>
 	<string id="ui_mcm_stealth_scent_trail_time">
 		<text>Duración del rastro de sangre (s)</text>
 	</string>
 	<string id="ui_mcm_stealth_scent_trail_time_desc">
 		<text>Cuántos segundos conserva su olor cada punto del rastro de sangre (menos con lluvia).</text>
+	</string>
+	<string id="ui_mcm_stealth_scent_trail_warn">
+		<text>Aviso de rastro de sangre</text>
+	</string>
+	<string id="ui_mcm_stealth_scent_trail_warn_desc">
+		<text>Muestra un mensaje cuando un mutante o una manada sigue tu rastro de sangre (como mucho uno por minuto).</text>
+	</string>
+	<string id="ui_mcm_stealth_scent_trail_sound">
+		<text>Gruñido en el rastro</text>
+	</string>
+	<string id="ui_mcm_stealth_scent_trail_sound_desc">
+		<text>El mutante que encuentra tu rastro de sangre gruñe, así puedes oír que viene.</text>
+	</string>
+	<string id="ui_mcm_stealth_blood_decals">
+		<text>Charcos y huellas de sangre</text>
+	</string>
+	<string id="ui_mcm_stealth_blood_decals_desc">
+		<text>Si te quedas quieto sangrando se forma un charco de sangre que crece, y al pisar sangre (tuya o de un cadáver reciente) dejas huellas sangrientas durante unos pasos. Las huellas dejan un olor débil. Requiere los Modded Exes: sin ellos no se dibuja nada y el rastro de olor funciona igual.</text>
 	</string>
 
 	<string id="ui_mcm_stealth_glare">
@@ -277,6 +295,12 @@
 	</string>
 	<string id="st_stealth_corpse_found">
 		<text>Alguien ha encontrado un cuerpo oculto</text>
+	</string>
+	<string id="st_stealth_scent_warn">
+		<text>Algo ha olido tu sangre...</text>
+	</string>
+	<string id="st_stealth_scent_warn_pack">
+		<text>Una manada ha olido tu sangre...</text>
 	</string>
 
 	<string id="ui_mcm_stealth_squad_weapon_warn">

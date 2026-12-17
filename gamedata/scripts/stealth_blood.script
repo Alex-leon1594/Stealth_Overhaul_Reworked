@@ -1,0 +1,207 @@
+-- Stealth Overhaul Reworked: visible blood (pools and bloody footprints)
+--
+-- What you see is what the mutants smell (stealth_scent.script):
+--  * Pool: standing still while bleeding, a pool of blood grows under you (every few seconds,
+--    bigger with heavier bleeding). The scent there is the strongest of the trail.
+--  * Footprints: after stepping in blood (your own pool, or a fresh corpse) you leave bloody
+--    footprints for a few steps. They also leave a faint scent, so walking through blood
+--    gives you away even when you are not bleeding. Deep water washes your boots.
+--
+-- Drawn with the Modded Exes' wallmarks_manager (the decals fade by themselves). Without it
+-- nothing is drawn, and the scent trail works the same. Dripping blood is left to other mods
+-- (e.g. Dynamic Player Blood Trail), so the drops are not drawn twice.
+--
+-- Textures: "Blood pools with trails and steps" by xcvb (ModDB), used with credit.
+
+STEALTH_REWORKED = true  -- Marker checked by stealth_compat.script (this file is Stealth Overhaul Reworked's own)
+
+local POOL_EVERY_MS   = 4000   -- Standing bleeding: the pool grows every 4 s
+local POOL_MIN        = 0.25   -- Decal size (half width, m) of a new pool...
+local POOL_MAX        = 0.8    -- ...and the largest one
+local STEP_DIST       = 0.7    -- One footprint per 0.7 m walked
+local STEP_SIZE       = 0.22   -- Footprint decal size (half width, m): a ~30 cm boot print
+local STEP_SIDE       = 0.12   -- Lateral offset of each foot from the actor's centre
+local STEPS_FROM_POOL = 8      -- Footprints left after stepping in a pool...
+local STEPS_FROM_CORPSE = 6    -- ...or in a fresh corpse's blood
+local STEPS_FAINT     = 3      -- The last footprints are fainter
+local CORPSE_STEP_DIST = 1.0   -- Walking this close to a fresh corpse = stepping in its blood
+local FEET_SCENT      = 0.15   -- Scent strength of a bloody footprint (a bleeding wound is 0.05-1)
+local TICK_MS         = 100
+local BLOOD_CHECK_MS  = 250
+local STEP_ROT_OFFSET = 0      -- Degrees: turns the footprint texture to match the walking direction
+
+local POOL_SECTION = "stealth_blood_pool"
+local STEP_SECTIONS = {
+	[-1] = {"stealth_blood_step_l", "stealth_blood_step_l_faint"},
+	[1]  = {"stealth_blood_step_r", "stealth_blood_step_r_faint"},
+}
+
+pools = {}            -- {pos, r, t, ttl_ms}: pools drawn this session (stepping in them dirties the boots)
+steps_left = 0
+local last_step_pos = nil
+local side = 1
+local next_tick, next_blood_check = 0, 0
+
+local function enabled()
+	return stealth_mcm and stealth_mcm.get_config("blood_decals") ~= false
+end
+
+local function manager()
+	if not wallmarks_manager then return nil end
+	local ok, wm = pcall(wallmarks_manager)
+	return ok and wm or nil
+end
+
+local function ttl_s()
+	-- Decals last as long as the scent they show
+	local life = stealth_scent and stealth_scent.lifetime_ms and stealth_scent.lifetime_ms() or 90000
+	return math.max(10, life / 1000)
+end
+
+local function hdist(a, b)
+	local dx, dz = a.x - b.x, a.z - b.z
+	return math.sqrt(dx * dx + dz * dz)
+end
+
+function place(section, pos, size, rotation)
+	-- Decal on the ground below `pos`. Returns true when the manager accepted it.
+	local wm = manager()
+	if not wm then return false end
+	local ok = pcall(function()
+		local origin = vector():set(pos.x, pos.y + 0.5, pos.z)
+		wm:place(vector():set(0, -1, 0), origin, 1.5, size, section, db.actor, ttl_s(), rotation or (math.random() * 360))
+	end)
+	return ok
+end
+
+------------------------------------------------------------------ pools
+function on_pool(point, bleed, now)
+	-- Called by stealth_scent while the actor stands bleeding at the newest trail point.
+	if not enabled() then return end
+	if not point.pool_next then
+		point.pool_next = now + POOL_EVERY_MS                -- A pool needs a few seconds to form
+		return
+	end
+	if now < point.pool_next then return end
+	point.pool_next = now + POOL_EVERY_MS
+	point.pool_size = math.min(POOL_MAX, (point.pool_size or (POOL_MIN - 0.1)) + 0.1 + 0.2 * math.min(tonumber(bleed) or 0, 1))
+	if place(POOL_SECTION, point.pos, point.pool_size) then
+		pools[#pools + 1] = {pos = point.pos, r = point.pool_size + 0.2, t = now, ttl_ms = ttl_s() * 1000}
+		stealth_log.count("blood_pools")
+	end
+end
+
+------------------------------------------------------------------ footprints
+function feet_scent()
+	-- Read by stealth_scent: bloody boots leave a faint trail.
+	return steps_left > 0 and FEET_SCENT or 0
+end
+
+local function surface_normal(origin)
+	local ok, n = pcall(function()
+		local rp = ray_pick()
+		rp:set_position(origin)
+		rp:set_direction(vector():set(0, -1, 0))
+		rp:set_range(1.5)
+		rp:set_flags(rq_target and rq_target.rqtStatic or 2)
+		if db.actor then rp:set_ignore_object(db.actor) end
+		if rp:query() and rp.get_normal then return rp:get_normal() end
+		return nil
+	end)
+	if ok and n and n.y then return n end
+	return {x = 0, y = 1, z = 0}
+end
+
+function step_rotation(dir, n)
+	-- Rotation (degrees) that points the footprint along `dir` on a surface of normal `n`.
+	-- Same projection frame as the engine (WallmarksEngine::BuildMatrix): its "up" axis is
+	-- world +X on flat ground and up the slope elsewhere.
+	local yx, yy, yz = 0, 1, 0
+	if math.abs(n.y) > 0.99 then yx, yy, yz = 1, 0, 0 end
+	local rx, ry, rz = yy * n.z - yz * n.y, yz * n.x - yx * n.z, yx * n.y - yy * n.x   -- right = y x n
+	local ux, uy, uz = n.y * rz - n.z * ry, n.z * rx - n.x * rz, n.x * ry - n.y * rx   -- up = n x right
+	local fwd = dir.x * ux + dir.y * uy + dir.z * uz
+	local lat = dir.x * rx + dir.y * ry + dir.z * rz
+	local atan2 = math.atan2 or math.atan   -- LuaJIT has atan2; Lua 5.3+ atan(y, x)
+	return math.deg(atan2(lat, fwd)) + STEP_ROT_OFFSET
+end
+
+local function place_step(a, pos)
+	side = -side
+	local dir = a:direction()
+	local len = math.sqrt(dir.x * dir.x + dir.z * dir.z)
+	if len < 0.01 then return end
+	local fx, fz = dir.x / len, dir.z / len
+	local p = vector():set(pos.x + fz * STEP_SIDE * side, pos.y, pos.z - fx * STEP_SIDE * side)   -- right = (z, -x)
+	local n = surface_normal(vector():set(p.x, p.y + 0.5, p.z))
+	local sec = STEP_SECTIONS[side][steps_left <= STEPS_FAINT and 2 or 1]
+	if place(sec, p, STEP_SIZE, step_rotation({x = fx, y = 0, z = fz}, n)) then
+		stealth_log.count("blood_footprints")
+	end
+end
+
+local function stepped_in_blood(pos, now)
+	-- Number of bloody steps the ground under the actor gives (0 = clean ground)
+	for i = #pools, 1, -1 do
+		local p = pools[i]
+		if now - p.t > p.ttl_ms then
+			table.remove(pools, i)
+		elseif hdist(pos, p.pos) <= p.r and math.abs(pos.y - p.pos.y) < 1.5 then
+			return STEPS_FROM_POOL
+		end
+	end
+	if stealth_scent and stealth_scent.fresh_corpses then
+		for _, corpse in ipairs(stealth_scent.fresh_corpses(now)) do
+			local cp = corpse:position()
+			if hdist(pos, cp) <= CORPSE_STEP_DIST and math.abs(pos.y - cp.y) < 1.5 then
+				return STEPS_FROM_CORPSE
+			end
+		end
+	end
+	return 0
+end
+
+function update()
+	local now = time_global()
+	if now < next_tick then return end
+	next_tick = now + TICK_MS
+	local a = db.actor
+	if not (a and a:alive()) or not enabled() then
+		steps_left, last_step_pos = 0, nil
+		return
+	end
+	local pos = a:position()
+	if stealth_scent and stealth_scent.actor_in_water then
+		steps_left, last_step_pos = 0, nil                    -- Deep water washes the boots
+		return
+	end
+	if now >= next_blood_check then
+		next_blood_check = now + BLOOD_CHECK_MS
+		local n = stepped_in_blood(pos, now)
+		if n > steps_left then
+			steps_left = n
+			last_step_pos = last_step_pos or vector():set(pos)
+		end
+	end
+	if steps_left <= 0 then
+		last_step_pos = nil
+		return
+	end
+	if not last_step_pos then
+		last_step_pos = vector():set(pos)
+	elseif hdist(pos, last_step_pos) >= STEP_DIST then
+		last_step_pos = vector():set(pos)
+		place_step(a, pos)
+		steps_left = steps_left - 1
+	end
+end
+
+local function on_level_start()
+	pools, steps_left, last_step_pos = {}, 0, nil
+end
+
+function on_game_start()
+	RegisterScriptCallback("actor_on_update", stealth_log.guard("stealth_blood.update", update))
+	RegisterScriptCallback("actor_on_first_update", on_level_start)
+	RegisterScriptCallback("actor_on_net_destroy", on_level_start)
+end

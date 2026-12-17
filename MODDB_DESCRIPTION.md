@@ -52,7 +52,8 @@ A few seconds after a save loads, the mod checks its own files. If another mod r
 - Footsteps are heard up to 3 m crouched, 10 m walking, 20 m running and 30 m sprinting. The radius grows with weight and heavy breathing (wounded, exhausted, bleeding), depends on the outfit's `noise_k`, and shrinks in rain. Artifacts change it too (gravi 1.2x, compass 0.75x).
 - Only hostile factions react to your noise. Quiet sounds make them curious; loud ones alert them. Items you drop make noise when they hit the ground.
 - With AlifeTactics, footstep alerts are left to AT (no double alerts), and the noise meter shows the radius AT really uses.
-- Mutants smell your blood: the more you bleed, the farther they track you (up to about 60 m). They also follow your blood trail, even after you stop bleeding: running on a fresh trail, creeping when they get close. Rain washes the trail out faster.
+- Mutants smell your blood: the more you bleed, the farther they track you (up to about 60 m). They also follow your blood trail, even after you stop bleeding: running on a fresh trail, creeping when they get close, with their pack behind them. Dogs and bloodsuckers have the best noses, snorks and zombies the worst, rats ignore it. When the scent runs out they sniff around for a while. Rain washes the trail out faster, deep water cuts it, and a hungry mutant may stop to eat a fresh corpse. A message and a growl warn you when something picks up your trail.
+- Visible blood (Modded Exes): a pool grows where you stand bleeding, and stepping in blood leaves bloody footprints that mutants can smell too. Pool and footprint textures by xcvb (*Blood pools with trails and steps*).
 
 **Alarms**
 - When an NPC spots you, its squadmates within 200 m are alerted. A monster that spots you alerts stalkers within 150 m. Both radii and durations are set in MCM (0 = off).
@@ -75,11 +76,11 @@ A few seconds after a save loads, the mod checks its own files. If another mod r
 - Built to survive destroyed objects, level changes and save/load; configs are DLTX patches, so they cause no file conflicts.
 - A dedicated log, `appdata/logs/stealth_overhaul.log`, records every detection with all its factors, plus alarms, takedowns and performance figures. Attach it, with the engine log, when you report a problem.
 
-**Every mechanic can be turned off in MCM: one section, 50 options.**
+**Every mechanic can be turned off in MCM: one section, 53 options.**
 
 ### Latest updates
 
-- **v5.41:** mutants follow your blood trail, even after you stop bleeding (adjustable in MCM), and body hiding is redone: hold a key for 3 s, and NPCs can still find a hidden body. The diagnostic log works again with *GAMMA Anti-Stutter*, which silenced it.
+- **v5.41:** mutants follow your blood trail, even after you stop bleeding, in packs and each species with its own nose (adjustable in MCM); blood pools and bloody footprints; and body hiding is redone: hold a key for 3 s, and NPCs can still find a hidden body. The diagnostic log works again with *GAMMA Anti-Stutter*, which silenced it.
 - **v5.40:** fixed a crash in `xr_danger.script` with AlifeTactics, and the same kind of crash is now prevented in every script.
 - **v5.39:** the guards of the scientists' bunker near Yanov fight mutants again instead of letting them attack, and the threat indicators are smaller and more transparent, with a worn look (all adjustable in MCM).
 - **v5.38:** the log explains instant detections (an NPC you hit unseen finds you at once).
@@ -143,7 +144,8 @@ Unos segundos después de cargar una partida, el mod comprueba sus propios archi
 - Tus pasos se oyen hasta a 3 m agachado, 10 m andando, 20 m corriendo y 30 m esprintando. El radio crece con el peso y la respiración agitada (herido, agotado, sangrando), depende del `noise_k` del traje y baja con la lluvia. Los artefactos también lo cambian (gravi 1,2x, compass 0,75x).
 - Solo las facciones hostiles reaccionan a tu ruido. Los sonidos suaves les despiertan curiosidad; los fuertes los alertan. Los objetos que sueltas hacen ruido al caer al suelo.
 - Con AlifeTactics, las alertas por pasos se dejan a AT (sin alertas dobles) y el medidor de ruido muestra el radio que AT usa de verdad.
-- Los mutantes huelen tu sangre: cuanto más sangras, desde más lejos te rastrean (hasta unos 60 m). También siguen tu rastro de sangre aunque hayas dejado de sangrar: corren si es fresco y se acercan sigilosamente al final. La lluvia lo borra antes.
+- Los mutantes huelen tu sangre: cuanto más sangras, desde más lejos te rastrean (hasta unos 60 m). También siguen tu rastro de sangre aunque hayas dejado de sangrar: corren si es fresco y se acercan sigilosamente al final, con su manada detrás. Perros y chupasangres tienen el mejor olfato, snorks y zombis el peor, las ratas lo ignoran. Cuando se acaba el olor, olfatean los alrededores un rato. La lluvia lo borra antes, el agua profunda lo corta y un mutante hambriento puede pararse a comer un cadáver reciente. Un mensaje y un gruñido te avisan cuando algo encuentra tu rastro.
+- Sangre visible (Modded Exes): se forma un charco donde te quedas sangrando, y al pisar sangre dejas huellas sangrientas que los mutantes también huelen. Texturas de charcos y huellas de xcvb (*Blood pools with trails and steps*).
 
 **Alarmas**
 - Cuando un NPC te ve, sus compañeros de escuadra a menos de 200 m quedan alerta. Un monstruo que te ve alerta a los stalkers a menos de 150 m. Los radios y las duraciones se ajustan en el MCM (0 = desactivado).
@@ -166,11 +168,11 @@ Unos segundos después de cargar una partida, el mod comprueba sus propios archi
 - Preparado para objetos destruidos, cambios de nivel y guardar/cargar; las configuraciones son parches DLTX, así que no provocan conflictos de archivos.
 - Un log propio, `appdata/logs/stealth_overhaul.log`, registra cada detección con todos sus factores, además de las alarmas, las muertes silenciosas y datos de rendimiento. Adjúntalo, junto con el log del motor, cuando informes de un problema.
 
-**Cada mecánica se puede desactivar en el MCM: una sección, 50 opciones.**
+**Cada mecánica se puede desactivar en el MCM: una sección, 53 opciones.**
 
 ### Últimas actualizaciones
 
-- **v5.41:** los mutantes siguen tu rastro de sangre, aunque hayas dejado de sangrar (ajustable en el MCM), y se rehace la ocultación de cadáveres: se mantiene una tecla 3 s y los NPC aún pueden encontrar el cuerpo. El log de diagnóstico vuelve a funcionar con *GAMMA Anti-Stutter*, que lo silenciaba.
+- **v5.41:** los mutantes siguen tu rastro de sangre, aunque hayas dejado de sangrar, en manada y cada especie con su olfato (ajustable en el MCM); charcos y huellas de sangre; y se rehace la ocultación de cadáveres: se mantiene una tecla 3 s y los NPC aún pueden encontrar el cuerpo. El log de diagnóstico vuelve a funcionar con *GAMMA Anti-Stutter*, que lo silenciaba.
 - **v5.40:** se corrige un cierre del juego en `xr_danger.script` con AlifeTactics, y ese tipo de cierre queda prevenido en todos los scripts.
 - **v5.39:** los guardias del búnker de los científicos cerca de Yanov vuelven a pelear contra los mutantes en lugar de dejarse atacar, y los indicadores de amenaza son más pequeños y transparentes, con aspecto desgastado (todo ajustable en el MCM).
 - **v5.38:** el log explica las detecciones instantáneas (un NPC al que hieres sin ser visto te encuentra al momento).
@@ -234,7 +236,8 @@ El changelog completo está en el README incluido con el mod.
 - Шаги слышны до 3 м в приседе, 10 м шагом, 20 м бегом и 30 м спринтом. Радиус растёт с весом и тяжёлым дыханием (ранение, усталость, кровотечение), зависит от параметра костюма `noise_k` и уменьшается в дождь. Артефакты тоже его меняют (gravi 1,2x, compass 0,75x).
 - На ваш шум реагируют только враждебные фракции. Тихие звуки вызывают любопытство, громкие — тревогу. Брошенные предметы шумят, когда падают на землю.
 - С AlifeTactics тревога от шагов передаётся AT (без двойных тревог), а шкала шума показывает радиус, который действительно использует AT.
-- Мутанты чуют вашу кровь: чем сильнее кровотечение, тем дальше они вас выслеживают (примерно до 60 м). Они также идут по вашему кровавому следу, даже когда кровотечение остановилось: бегут по свежему следу и подкрадываются вблизи. Дождь смывает след быстрее.
+- Мутанты чуют вашу кровь: чем сильнее кровотечение, тем дальше они вас выслеживают (примерно до 60 м). Они также идут по вашему кровавому следу, даже когда кровотечение остановилось: бегут по свежему следу и подкрадываются вблизи, а за ними идёт стая. Лучший нюх у собак и кровососов, худший у снорков и зомби, крысы след не замечают. Когда запах кончается, мутанты какое-то время принюхиваются вокруг. Дождь смывает след быстрее, глубокая вода обрывает его, а голодный мутант может отвлечься на свежий труп. Сообщение и рычание предупреждают, что кто-то взял ваш след.
+- Видимая кровь (Modded Exes): где вы стоите, истекая кровью, растёт лужа, а наступив в кровь, вы оставляете кровавые следы, которые мутанты тоже чуют. Текстуры луж и следов от xcvb (*Blood pools with trails and steps*).
 
 **Тревога**
 - Когда NPC замечает вас, его товарищи по группе в радиусе 200 м поднимают тревогу. Мутант, заметивший вас, поднимает тревогу у сталкеров в радиусе 150 м. Радиусы и длительность настраиваются в MCM (0 = выключено).
@@ -257,11 +260,11 @@ El changelog completo está en el README incluido con el mod.
 - Устойчив к уничтоженным объектам, смене локаций и сохранению/загрузке; конфиги — это DLTX-патчи, поэтому конфликтов файлов нет.
 - Отдельный лог `appdata/logs/stealth_overhaul.log` записывает каждое обнаружение со всеми его факторами, а также тревоги, бесшумные убийства и данные о производительности. Прикладывайте его вместе с логом движка, когда сообщаете о проблеме.
 
-**Каждую механику можно отключить в MCM: одна секция, 50 опций.**
+**Каждую механику можно отключить в MCM: одна секция, 53 опции.**
 
 ### Последние обновления
 
-- **v5.41:** мутанты идут по вашему кровавому следу, даже когда кровотечение остановилось (настраивается в MCM), а сокрытие трупов переделано: нужно удерживать клавишу 3 с, и NPC всё ещё могут найти спрятанное тело. Журнал диагностики снова работает с *GAMMA Anti-Stutter*, который его отключал.
+- **v5.41:** мутанты идут по вашему кровавому следу, даже когда кровотечение остановилось, стаями и у каждого вида свой нюх (настраивается в MCM); лужи и следы крови; а сокрытие трупов переделано: нужно удерживать клавишу 3 с, и NPC всё ещё могут найти спрятанное тело. Журнал диагностики снова работает с *GAMMA Anti-Stutter*, который его отключал.
 - **v5.40:** исправлен вылет в `xr_danger.script` при AlifeTactics; такой же вылет теперь предотвращён во всех скриптах.
 - **v5.39:** охрана бункера учёных возле Янова снова сражается с мутантами, а не позволяет им нападать, а индикаторы угрозы стали меньше и прозрачнее, с потёртым видом (всё настраивается в MCM).
 - **v5.38:** лог объясняет мгновенные обнаружения (NPC, которого вы ранили незамеченным, сразу находит вас).

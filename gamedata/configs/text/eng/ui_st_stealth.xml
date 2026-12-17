@@ -202,13 +202,31 @@
 		<text>Blood trail tracking</text>
 	</string>
 	<string id="ui_mcm_stealth_scent_trail_desc">
-		<text>Requires Blood scent. While you bleed you leave a scent trail. A hostile mutant that comes across it follows it toward you: it runs on a fresh trail, walks on an old one and creeps when it gets close. The trail fades with time and rain washes it out faster. At most 4 mutants follow it at once.</text>
+		<text>Requires Blood scent. While you bleed you leave a scent trail. A hostile mutant that comes across it follows it toward you, with its pack: it runs on a fresh trail, walks on an old one and creeps when it gets close. Dogs and bloodsuckers smell it from further away (even more at night); snorks, zombies, burers and controllers only from closer; rats ignore it. When the scent runs out it sniffs around for a while. The trail fades with time, rain washes it out faster, deep water cuts it, and it smells less once you stop bleeding. A hungry mutant may leave it for a fresh corpse.</text>
 	</string>
 	<string id="ui_mcm_stealth_scent_trail_time">
 		<text>Blood trail duration (s)</text>
 	</string>
 	<string id="ui_mcm_stealth_scent_trail_time_desc">
 		<text>How many seconds each point of the blood trail keeps its scent (shorter in the rain).</text>
+	</string>
+	<string id="ui_mcm_stealth_scent_trail_warn">
+		<text>Blood trail warning</text>
+	</string>
+	<string id="ui_mcm_stealth_scent_trail_warn_desc">
+		<text>Shows a message when a mutant or a pack picks up your blood trail (at most once a minute).</text>
+	</string>
+	<string id="ui_mcm_stealth_scent_trail_sound">
+		<text>Growl on the trail</text>
+	</string>
+	<string id="ui_mcm_stealth_scent_trail_sound_desc">
+		<text>The mutant that picks up your blood trail growls, so you can hear it coming.</text>
+	</string>
+	<string id="ui_mcm_stealth_blood_decals">
+		<text>Blood pools and footprints</text>
+	</string>
+	<string id="ui_mcm_stealth_blood_decals_desc">
+		<text>Standing still while bleeding leaves a growing pool of blood, and stepping in blood (yours or a fresh corpse's) leaves bloody footprints for a few steps. Footprints carry a faint scent. Requires the Modded Exes: without them nothing is drawn and the scent trail works the same.</text>
 	</string>
 
 	<string id="ui_mcm_stealth_glare">
@@ -272,6 +290,12 @@
 	</string>
 	<string id="st_stealth_corpse_found">
 		<text>Someone found a hidden body</text>
+	</string>
+	<string id="st_stealth_scent_warn">
+		<text>Something has caught the scent of your blood...</text>
+	</string>
+	<string id="st_stealth_scent_warn_pack">
+		<text>A pack has caught the scent of your blood...</text>
 	</string>
 
 	<string id="ui_mcm_stealth_squad_weapon_warn">
