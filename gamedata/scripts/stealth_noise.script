@@ -193,6 +193,8 @@ function investigate(npc, pos, alert_lvl)
 	if (xr_combat_ignore and xr_combat_ignore.is_peaceful_npc and xr_combat_ignore.is_peaceful_npc(npc)) or (xr_combat_ignore and xr_combat_ignore.npc_in_safe_zone and xr_combat_ignore.npc_in_safe_zone(npc)) then return end  -- Traders/peaceful/safe-zone NPCs never investigate
 
 	alert_lvl = alert_lvl or 1                      -- Default alert level 1
+	-- The danger stamps below carry no object id: with one (the actor's), the danger action looks at that
+	-- object's live position (the player, through walls) instead of the place the noise came from (fix by Expand).
 	local st = db.storage[npc:id()]
 	local tg = time_global()
 	local at_on = at_danger_active()
@@ -203,7 +205,7 @@ function investigate(npc, pos, alert_lvl)
 		if st then st.stealth_hi_alert = tg + HIGH_ALERT_REARM end
 		if xr_danger and xr_danger.set_script_danger then
 			-- 5th arg is AT's reaction grade ("solid" = walk over and investigate); vanilla ignores it
-			xr_danger.set_script_danger(npc, 4000 + alert_lvl * 2000, AC_ID, vec_set(pos), "solid")
+			xr_danger.set_script_danger(npc, 4000 + alert_lvl * 2000, nil, vec_set(pos), "solid")
 		else
 			state_mgr.set_state(npc, "threat_danger", nil, nil, {look_position = vec_set(pos)})  -- Fallback: force the danger state
 		end
@@ -213,7 +215,7 @@ function investigate(npc, pos, alert_lvl)
 		if at_on then
 			-- Under AlifeTactics, a direct state_mgr call fights AT's danger action;
 			-- a "faint" stamp makes AT play a standing look toward the sound instead.
-			xr_danger.set_script_danger(npc, 4000, AC_ID, vec_set(pos), "faint")
+			xr_danger.set_script_danger(npc, 4000, nil, vec_set(pos), "faint")
 		else
 			state_mgr.set_state(npc, "threat_danger", nil, nil, {look_position = vec_set(pos)})  -- Send them to investigate the position
 		end

@@ -461,12 +461,12 @@ function deactivate_hud()
 		HUD = nil
 	end
 	UnregisterScriptCallback("actor_on_net_destroy", deactivate_hud)
-	UnregisterScriptCallback("actor_on_before_death", deactivate_hud)
 end
 
+-- No actor_on_before_death hook: other mods can cancel that death (Revival System, the Seraphim artefact) and
+-- nothing would rebuild the HUD. Update() already hides every widget while the actor is dead (fix by Expand).
 function activate_hud()
 	RegisterScriptCallback("actor_on_net_destroy", deactivate_hud)
-	RegisterScriptCallback("actor_on_before_death", deactivate_hud)
 	if HUD == nil then
 		HUD = StealthHud()
 		get_hud():AddDialogToRender(HUD)

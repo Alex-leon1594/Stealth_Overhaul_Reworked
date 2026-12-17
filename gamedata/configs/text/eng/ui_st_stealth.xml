@@ -94,7 +94,7 @@
 		<text>Night visibility</text>
 	</string>
 	<string id="ui_mcm_stealth_nvg_val_desc">
-		<text>Night vision of NPCs that own NVGs (higher-rank stalkers, marked by a visible dot at night). Higher = they see you better in the dark. "0" disables the NVG system. \n \n Default: 1.0</text>
+		<text>Night vision of NPCs that own NVGs (higher-rank stalkers, marked by a visible dot at night). 1 = they see like NPCs without NVGs, higher = they see you better in the dark. Values below 1 count as 1, "0" disables the NVG system. \n \n Default: 1.0</text>
 	</string>
 
 	<string id="ui_mcm_stealth_npc_flash">
@@ -182,13 +182,6 @@
 	</string>
 	<string id="ui_mcm_stealth_noise_handoff_desc">
 		<text>When AlifeTactics is installed with its movement-noise enabled, hostile stalkers' footstep alerts are delegated to it (no double alerting), and the noise meter shows AlifeTactics' radius (5 m walking, crouching silent). Disable to always use this mod's own noise radii.</text>
-	</string>
-
-	<string id="ui_mcm_stealth_noise_hostile_only">
-		<text>Hostile-only footsteps</text>
-	</string>
-	<string id="ui_mcm_stealth_noise_hostile_only_desc">
-		<text>Only NPCs whose faction is hostile to you react to your footsteps. Neutrals and friends ignore them and won't go on alert when you walk or run nearby. Item-drop noise and monster alarms still alert everyone.</text>
 	</string>
 
 	<string id="ui_mcm_stealth_scent">

@@ -100,7 +100,7 @@
 		<text>Visibilidad nocturna</text>
 	</string>
 	<string id="ui_mcm_stealth_nvg_val_desc">
-		<text>Vision nocturna de los NPC con NVG (stalkers de rango alto, marcados con un punto visible de noche). Cuanto mas alto, mejor te ven en la oscuridad. "0" desactiva el sistema NVG. \n \n Predeterminado: 1,0</text>
+		<text>Visión nocturna de los NPC con visor nocturno (stalkers de rango alto, marcados de noche con un punto visible). 1 = ven igual que los NPC sin visor; cuanto más alto, mejor te ven en la oscuridad. Los valores por debajo de 1 cuentan como 1; "0" desactiva el sistema. \n \n Por defecto: 1,0</text>
 	</string>
 
 	<string id="ui_mcm_stealth_npc_flash">
@@ -189,12 +189,6 @@
 	</string>
 	<string id="ui_mcm_stealth_noise_handoff_desc">
 		<text>Cuando AlifeTactics esta instalado con su ruido de movimiento activo, las alertas de pasos de los hostiles se delegan a el (sin doble aviso), y el medidor de ruido muestra el radio de AlifeTactics (5 m andando, agachado en silencio). Desactiva para usar siempre los radios de ruido propios de este mod.</text>
-	</string>
-	<string id="ui_mcm_stealth_noise_hostile_only">
-		<text>Solo hostiles por pasos</text>
-	</string>
-	<string id="ui_mcm_stealth_noise_hostile_only_desc">
-		<text>Solo los NPC cuya faccion es hostil hacia ti reaccionan a tus pasos. Los neutrales y amigos los ignoran y no se ponen en alerta al caminar o correr cerca. El ruido de soltar objetos y las alarmas de monstruos siguen alertando a todos.</text>
 	</string>
 	<string id="ui_mcm_stealth_scent">
 		<text>Olor a sangre</text>

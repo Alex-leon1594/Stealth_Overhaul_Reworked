@@ -76,11 +76,11 @@ A few seconds after a save loads, the mod checks its own files. If another mod r
 - Built to survive destroyed objects, level changes and save/load; configs are DLTX patches, so they cause no file conflicts.
 - A dedicated log, `appdata/logs/stealth_overhaul.log`, records every detection with all its factors, plus alarms, takedowns and performance figures. Attach it, with the engine log, when you report a problem.
 
-**Every mechanic can be turned off in MCM: one section, 53 options.**
+**Every mechanic can be turned off in MCM: one section, 52 options.**
 
 ### Latest updates
 
-- **v5.41:** mutants follow your blood trail, even after you stop bleeding, in packs and each species with its own nose (adjustable in MCM); blood pools and bloody footprints; and body hiding is redone: hold a key for 3 s, and NPCs can still find a hidden body. The diagnostic log works again with *GAMMA Anti-Stutter*, which silenced it.
+- **v5.41:** mutants follow your blood trail, even after you stop bleeding, in packs and each species with its own nose (adjustable in MCM); blood pools and bloody footprints; and body hiding is redone: hold a key for 3 s, and NPCs can still find a hidden body. The diagnostic log works again with *GAMMA Anti-Stutter*, which silenced it. Fixes by Expand: blood scent range, NPCs look where a noise came from instead of at you through walls, the HUD survives revival mods, NPC night vision.
 - **v5.40:** fixed a crash in `xr_danger.script` with AlifeTactics, and the same kind of crash is now prevented in every script.
 - **v5.39:** the guards of the scientists' bunker near Yanov fight mutants again instead of letting them attack, and the threat indicators are smaller and more transparent, with a worn look (all adjustable in MCM).
 - **v5.38:** the log explains instant detections (an NPC you hit unseen finds you at once).
@@ -168,11 +168,11 @@ Unos segundos después de cargar una partida, el mod comprueba sus propios archi
 - Preparado para objetos destruidos, cambios de nivel y guardar/cargar; las configuraciones son parches DLTX, así que no provocan conflictos de archivos.
 - Un log propio, `appdata/logs/stealth_overhaul.log`, registra cada detección con todos sus factores, además de las alarmas, las muertes silenciosas y datos de rendimiento. Adjúntalo, junto con el log del motor, cuando informes de un problema.
 
-**Cada mecánica se puede desactivar en el MCM: una sección, 53 opciones.**
+**Cada mecánica se puede desactivar en el MCM: una sección, 52 opciones.**
 
 ### Últimas actualizaciones
 
-- **v5.41:** los mutantes siguen tu rastro de sangre, aunque hayas dejado de sangrar, en manada y cada especie con su olfato (ajustable en el MCM); charcos y huellas de sangre; y se rehace la ocultación de cadáveres: se mantiene una tecla 3 s y los NPC aún pueden encontrar el cuerpo. El log de diagnóstico vuelve a funcionar con *GAMMA Anti-Stutter*, que lo silenciaba.
+- **v5.41:** los mutantes siguen tu rastro de sangre, aunque hayas dejado de sangrar, en manada y cada especie con su olfato (ajustable en el MCM); charcos y huellas de sangre; y se rehace la ocultación de cadáveres: se mantiene una tecla 3 s y los NPC aún pueden encontrar el cuerpo. El log de diagnóstico vuelve a funcionar con *GAMMA Anti-Stutter*, que lo silenciaba. Arreglos de Expand: alcance del olor a sangre, los NPC miran de dónde vino un ruido en vez de a ti a través de las paredes, el HUD sobrevive a los mods de reanimación, visión nocturna de los NPC.
 - **v5.40:** se corrige un cierre del juego en `xr_danger.script` con AlifeTactics, y ese tipo de cierre queda prevenido en todos los scripts.
 - **v5.39:** los guardias del búnker de los científicos cerca de Yanov vuelven a pelear contra los mutantes en lugar de dejarse atacar, y los indicadores de amenaza son más pequeños y transparentes, con aspecto desgastado (todo ajustable en el MCM).
 - **v5.38:** el log explica las detecciones instantáneas (un NPC al que hieres sin ser visto te encuentra al momento).
@@ -260,11 +260,11 @@ El changelog completo está en el README incluido con el mod.
 - Устойчив к уничтоженным объектам, смене локаций и сохранению/загрузке; конфиги — это DLTX-патчи, поэтому конфликтов файлов нет.
 - Отдельный лог `appdata/logs/stealth_overhaul.log` записывает каждое обнаружение со всеми его факторами, а также тревоги, бесшумные убийства и данные о производительности. Прикладывайте его вместе с логом движка, когда сообщаете о проблеме.
 
-**Каждую механику можно отключить в MCM: одна секция, 53 опции.**
+**Каждую механику можно отключить в MCM: одна секция, 52 опции.**
 
 ### Последние обновления
 
-- **v5.41:** мутанты идут по вашему кровавому следу, даже когда кровотечение остановилось, стаями и у каждого вида свой нюх (настраивается в MCM); лужи и следы крови; а сокрытие трупов переделано: нужно удерживать клавишу 3 с, и NPC всё ещё могут найти спрятанное тело. Журнал диагностики снова работает с *GAMMA Anti-Stutter*, который его отключал.
+- **v5.41:** мутанты идут по вашему кровавому следу, даже когда кровотечение остановилось, стаями и у каждого вида свой нюх (настраивается в MCM); лужи и следы крови; а сокрытие трупов переделано: нужно удерживать клавишу 3 с, и NPC всё ещё могут найти спрятанное тело. Журнал диагностики снова работает с *GAMMA Anti-Stutter*, который его отключал. Исправления от Expand: дальность запаха крови, NPC смотрят туда, откуда донёсся шум, а не на вас сквозь стены, HUD не пропадает с модами воскрешения, ночное зрение NPC.
 - **v5.40:** исправлен вылет в `xr_danger.script` при AlifeTactics; такой же вылет теперь предотвращён во всех скриптах.
 - **v5.39:** охрана бункера учёных возле Янова снова сражается с мутантами, а не позволяет им нападать, а индикаторы угрозы стали меньше и прозрачнее, с потёртым видом (всё настраивается в MCM).
 - **v5.38:** лог объясняет мгновенные обнаружения (NPC, которого вы ранили незамеченным, сразу находит вас).

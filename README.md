@@ -46,7 +46,7 @@ Based on the classic addon **«Stealth 2.0.1»** (by xcvb), extended with a full
   - Correct proportions on 4:3, 16:9 and 21:9 (sizes are aspect-corrected at runtime).
 - **NPC NVG system** (`stealth_nvg.script`, ported from *Stealth 2.31*)
   - Higher-rank stalkers may own NVGs (experienced/professional 20%, veteran/expert 50%, master 85%, legend 100%) — at night they show a **visible red dot** at the eye and **turn off their headlamp**.
-  - NPCs that own NVGs see better at night (`nvg_val` multiplier); toggle with `npc_nvg`, disable entirely with `nvg_val = 0`.
+  - NPCs that own NVGs see better at night (`nvg_val` multiplier; values below 1 count as 1, so they never see worse than NPCs without NVGs); toggle with `npc_nvg`, disable entirely with `nvg_val = 0`.
 - **Night vision & light interactions**
   - NPC night adaptation: in dark zones, NPCs coming from bright areas take a moment to adjust (×0.6 detection).
   - Your own flashlight pointed at an NPC's back massively blinds them (×0.55, marks them as suspicious).
@@ -117,7 +117,7 @@ Based on the classic addon **«Stealth 2.0.1»** (by xcvb), extended with a full
 | `hud_autohide` | OFF | Fade the panel out while you are hidden and no hostile is within 60 m |
 | `icon_x` | 840 | Panel X position (left edge, 0–1000) |
 | `icon_y` | 650 | Panel Y position (top edge, 0–768) |
-| `nvg_val` | 1.0 | Night-vision multiplier for NPCs that own NVGs (0 disables the NVG system, 0–3) |
+| `nvg_val` | 1.0 | Night-vision multiplier for NPCs that own NVGs (0–3; below 1 counts as 1, 0 disables the NVG system) |
 | `npc_flash` | OFF | NPCs that see another NPC's active flashlight from afar get a brief vision boost. Adds immersion; off by default due to potential FPS impact on dense maps |
 | `michiko_patch` | OFF | Alternative (harsher) night-time luminosity curve |
 | `debugx` | OFF | Debug printing for the target NPC under your crosshair |
@@ -129,7 +129,6 @@ Based on the classic addon **«Stealth 2.0.1»** (by xcvb), extended with a full
 | `noise_bar_key` | F8 | Hotkey to toggle the noise bar in-game (0 = unbound, set in MCM) |
 | `noise_scale` | 1.0 | Global noise radius multiplier (0.5–3) |
 | `noise_handoff` | ON | Delegate hostile footstep alerts to AlifeTactics when installed (no double alerting); the noise meter then shows AT's radius |
-| `noise_hostile_only` | ON | Only NPCs whose faction is hostile to you react to your footsteps (neutrals/friends ignore them — no more alert spam when walking near neutrals) |
 | `scent` | ON | Mutants smell your blood |
 | `scent_trail` | ON | Hostile mutants follow your blood trail (needs `scent`) |
 | `scent_trail_time` | 90 | Seconds each point of the blood trail keeps its scent (30–300, shorter in the rain) |
@@ -282,6 +281,12 @@ When reporting a problem, attach `stealth_overhaul.log` together with the engine
 - **New: visible blood** (`stealth_blood.script`, MCM `blood_decals`, default ON, needs the Modded Exes).
   - Standing still while bleeding, a pool of blood grows under you. Stepping in blood (your pool or a fresh corpse's) leaves bloody footprints for a few steps; they carry a faint scent that mutants can follow.
   - Pool and boot-print textures from *Blood pools with trails and steps* by xcvb, used with credit (only the unrotated ones: this mod rotates the decals itself). Drops are left to *Dynamic Player Blood Trail*.
+- **Fixes by Expand** (a player who patched v5.40; thanks!):
+  - **Blood scent distance:** a mutant smells a bleeding player within 20–60 m depending on the bleeding. Before, the check used the mutant's sight range instead of how far you were, so the boost did not depend on your distance at all.
+  - **NPCs alerted by a noise look where it came from** (footsteps, dropped items, a monster's alarm). Before, the alert carried your id and the danger action turned them toward your real position, through walls.
+  - **The stealth HUD no longer disappears for good** when another mod cancels your death (*Revival System*, the *Seraphim* artefact). It already hides itself while you are dead.
+  - **NPC night vision:** `nvg_val` below 1 counts as 1, so NPCs with NVGs never see worse than those without; 0 still turns the system off, and turning it back on works without reloading.
+  - **Removed the option `noise_hostile_only`** ("Hostile-only footsteps"): nothing read it. Footsteps alert only hostile NPCs, as before.
 - **The diagnostic log works again with *GAMMA Anti-Stutter*** (`stealth_log.script`).
   - That mod replaces `stealth_log.log`, `info`, `debug` and `warn` with empty functions to avoid disk writes in combat, so `stealth_overhaul.log` stopped recording events.
   - This log already writes in batches every 0.25 s. The original functions are now put back after loading and checked again every 0.25 s, and the log says so once (`COMPAT`). To silence the log, turn off `Logging` in MCM.
@@ -633,6 +638,7 @@ Internal quality pass — no gameplay changes, no save compatibility breaks.
 
 - **xcvb** — original Stealth 2.0.1 addon
 - **xcvb** — blood pool and bloody footprint textures from *Blood pools with trails and steps* (<https://www.moddb.com/mods/stalker-anomaly/addons/blood-pools-with-trails-and-steps>)
+- **Expand** — v5.41 fixes: blood scent distance, noise alerts, HUD with revival mods, NPC night vision
 - **Alundaio** — NPC muzzle flash, terrain camo and campfire lighting ported from *NPC's can't see through foliage 1.8.2 DLTX*
 - Addon page: <https://www.moddb.com/mods/stalker-anomaly/addons/stealth1>
 

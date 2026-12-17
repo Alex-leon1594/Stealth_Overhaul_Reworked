@@ -218,7 +218,7 @@ end
 
 function actor_on_first_update()
 	local correct_game_ver = GAME_VERSION and (string.find(GAME_VERSION, "1.5.2") or string.find(GAME_VERSION, "1.5.3"))
-	if (not correct_game_ver) or (stealth_mcm.get_config("nvg_val") <= 0) then
+	if not correct_game_ver then  -- Strength 0 keeps the rolls: the option can be turned back on during play (fix by Expand)
 		empty_table(stealth_nvg_ps)
 		return
 	end

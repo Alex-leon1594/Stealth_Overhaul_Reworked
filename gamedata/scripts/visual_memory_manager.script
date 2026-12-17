@@ -344,9 +344,9 @@ local function evaluate_visible(npc,who,time_delta,time_quant,luminocity,velocit
 	local lumin_r2 = (who_lum + who_lum^0.5 + lights_lum()) / 2.35  -- Combined light: object + sqrt + global sun/hemisphere
 
 	-- night vision: only NPCs that actually own NVG (rank-gated, stealth_nvg) get the boost
-	local npc_nvg_on = cfg.npc_nvg  -- NVG system enabled in MCM
+	local npc_nvg_on = cfg.npc_nvg and (cfg.nvg_val or 1) > 0  -- NVG system enabled in MCM (strength 0 = off)
 	local npc_has_nvg = npc_nvg_on and stealth_nvg and stealth_nvg.has_nvg and stealth_nvg.has_nvg(npc) or false  -- This NPC owns NVGs?
-	local nvg_val = npc_has_nvg and (cfg.nvg_val or 1) or 1  -- Their NVG sight multiplier
+	local nvg_val = npc_has_nvg and math.max(1, cfg.nvg_val or 1) or 1  -- Their NVG sight multiplier: never worse than without NVG (fix by Expand)
 	local lumin_r2_night = clamp((lumin_r2 * 3.5)^1.6, 0.01, 0.99) * nvg_val  -- Night light curve, scaled by NVG
 	local lumin_r2_night_michiko = clamp(((lumin_r2 * 7)^3), 0.01, 0.99)  -- Michiko variant: even steeper/brighter
 	lumin_r2_night = michiko_patch and lumin_r2_night_michiko or lumin_r2_night  -- Pick the active curve
@@ -415,7 +415,8 @@ local function evaluate_visible(npc,who,time_delta,time_quant,luminocity,velocit
 
 	if is_mutant and cfg.scent and who_is_actor then  -- Scent: mutant smelling the bleeding actor
 		local bleed = db.actor.bleeding or 0          -- Actor's bleeding level
-		if bleed > 0.05 and distance < (20 + bleed * 40) then  -- Close enough for the scent to carry
+		-- object_distance is how far the actor is; distance is the mutant's sight range (fix by Expand)
+		if bleed > 0.05 and object_distance < (20 + bleed * 40) then  -- Close enough for the scent to carry (20-60 m)
 			danger_mult = danger_mult * (1 + bleed * 2)  -- More blood = easier to smell
 		end
 		if stealth_scent and stealth_scent.detection_mult then  -- Following the blood trail: on the hunt
@@ -548,7 +549,7 @@ local function evaluate_visible(npc,who,time_delta,time_quant,luminocity,velocit
 	end
 
 	local npc_nvg_mult = 1                           -- NPC night-vision multiplier
-	if is_stalker and cfg.npc_nvg then  -- System enabled
+	if is_stalker and npc_nvg_on then  -- System enabled
 		if is_night and npc:object("device_nvg") and npc:object("device_nvg"):attachable_item_enabled() then  -- NPC wearing active NVG at night
 			npc_nvg_mult = 1.4                        -- They see 1.4x better
 		end
