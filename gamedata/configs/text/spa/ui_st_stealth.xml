@@ -399,12 +399,6 @@
 	<string id="ui_mcm_stealth_hud_notice_min_desc">
 		<text>Cuánto debe subir la detección de un enemigo para que el HUD la muestre (arco blanco y estado de sospecha). Más alto: menos avisos por vistazos breves, pero más tardíos. Solo cambia el HUD, no cómo te detectan los NPC.</text>
 	</string>
-	<string id="ui_mcm_stealth_hud_ignore_busy">
-		<text>Ignorar enemigos en combate</text>
-	</string>
-	<string id="ui_mcm_stealth_hud_ignore_busy_desc">
-		<text>Activado: un enemigo que lucha contra otro no se muestra como si te estuviera notando hasta que te ve de verdad, así que el aviso puede llegar tarde. Desactivado: se muestran todos los enemigos que te están notando. Solo cambia el HUD.</text>
-	</string>
 	<string id="ui_mcm_stealth_hud_scale">
 		<text>Tamaño de la HUD</text>
 	</string>

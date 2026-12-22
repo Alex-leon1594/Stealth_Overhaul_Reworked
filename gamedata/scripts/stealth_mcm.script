@@ -20,7 +20,6 @@ local defaults = {          -- Fallback values used when MCM is not installed
 	["icon"] = true,        -- Show the stealth panel (status, visibility and noise meters)
 	["hud_indicators"] = true,  -- Directional threat indicators around the crosshair
 	["hud_notice_min"] = 15,    -- Percent: weaker detection is not shown on the HUD (white arc, "suspicious")
-	["hud_ignore_busy"] = true,  -- HUD: hostiles fighting someone else are not shown as noticing you
 	["hud_scale"] = 1,      -- HUD size multiplier
 	["hud_opacity"] = 0.9,  -- HUD opacity
 	["hud_ind_scale"] = 0.8,     -- Threat indicator size, on top of hud_scale
@@ -116,7 +115,6 @@ function on_mcm_load()
 			{id = "icon", type = "check", val = 1, def = true},                                  -- Checkbox: stealth panel
 			{id = "hud_indicators", type = "check", val = 1, def = true},                        -- Checkbox: threat indicators
 			{id = "hud_notice_min", type = "track", val = 2, min=5,max=90,step=5, def = defaults.hud_notice_min},  -- Slider: weakest detection shown (%)
-			{id = "hud_ignore_busy", type = "check", val = 1, def = defaults.hud_ignore_busy},   -- Checkbox: skip hostiles busy with another enemy
 			{id = "hud_scale", type = "track", val = 2, min=0.6,max=1.6,step=0.05, def = 1},     -- Slider: HUD size
 			{id = "hud_opacity", type = "track", val = 2, min=0.3,max=1,step=0.05, def = 0.9},   -- Slider: HUD opacity
 			{id = "hud_ind_scale", type = "track", val = 2, min=0.5,max=1.5,step=0.05, def = 0.8},  -- Slider: threat indicator size

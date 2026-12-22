@@ -36,7 +36,6 @@ local function update_mcm_cache()
 	cfg.monster_alarm_radius = stealth_mcm.get_config("monster_alarm_radius")
 	cfg.monster_alarm_dur = stealth_mcm.get_config("monster_alarm_dur")
 	cfg.notice_min = stealth_mcm.get_config("hud_notice_min") / 100  -- Meter fraction that turns the status to "suspicious"
-	cfg.ignore_busy = stealth_mcm.get_config("hud_ignore_busy")
 end
 
 local alive = stealth_util.alive
@@ -150,7 +149,7 @@ function stealth_ui_update()
 	local nearest_d2 = nil
 	local max_meter = 0
 	local max_id, max_d2 = nil, nil  -- Who the strongest meter belongs to (for the log)
-	local notice_min, ignore_busy = cfg.notice_min, cfg.ignore_busy
+	local notice_min = cfg.notice_min
 	local any_seen, any_alert = false, false
 	local dead = {}
 
@@ -183,7 +182,7 @@ function stealth_ui_update()
 					or (st and st.danger_flag and danger_is_about_actor(obj, id, actor_id)) or false
 
 				-- Fighting someone else: a partly filled meter is not shown, being seen still is (display only)
-				local busy = ignore_busy and enemy ~= nil and not combat and not seen
+				local busy = enemy ~= nil and not combat and not seen
 				local noticing = meter >= notice_min and not busy
 
 				if noticing and meter > max_meter then max_meter, max_id, max_d2 = meter, id, d2 end

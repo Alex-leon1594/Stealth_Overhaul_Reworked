@@ -393,12 +393,6 @@
 	<string id="ui_mcm_stealth_hud_notice_min_desc">
 		<text>How far an enemy's detection of you must rise before the HUD shows it (white arc and SUSPICIOUS). Higher: fewer warnings from brief glimpses, but later ones. Changes only the HUD, not how NPCs detect you.</text>
 	</string>
-	<string id="ui_mcm_stealth_hud_ignore_busy">
-		<text>Ignore enemies busy fighting</text>
-	</string>
-	<string id="ui_mcm_stealth_hud_ignore_busy_desc">
-		<text>On: an enemy who is fighting someone else is not shown as noticing you until he really sees you, so the warning can come late. Off: every enemy who is noticing you is shown. Changes only the HUD.</text>
-	</string>
 	<string id="ui_mcm_stealth_hud_scale">
 		<text>HUD size</text>
 	</string>

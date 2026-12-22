@@ -38,7 +38,7 @@ Based on the classic addon **«Stealth 2.0.1»** (by xcvb), extended with a full
 - **Dynamic campfire lighting** (`visual_memory_manager.script`, ported from *NPC's can't see through foliage 1.8.2*)
   - NPCs/monsters standing within 7 m of a burning campfire get +0.4 luminosity — targets near fires are easier to spot (no longer a static constant).
 - **Stealth HUD** (`stealth_hud.script`, fed by the detection model in `stealth_ui.script`)
-  - **Threat indicators:** an arc on a ring around the crosshair for every hostile NPC or monster that is noticing you, pointing towards them. The arc fills from its centre outwards as their detection rises — white (noticing) → amber (searching: alarm, investigating a noise, or after you without seeing you) → red (they see you, with a pulse when it happens). Detection below `hud_notice_min` and enemies busy fighting someone else (`hud_ignore_busy`) are not shown. Up to 8 at once, most urgent first; closer threats draw stronger.
+  - **Threat indicators:** an arc on a ring around the crosshair for every hostile NPC or monster that is noticing you, pointing towards them. The arc fills from its centre outwards as their detection rises — white (noticing) → amber (searching: alarm, investigating a noise, or after you without seeing you) → red (they see you, with a pulse when it happens). Detection below `hud_notice_min` and enemies busy fighting someone else are not shown until they see you. Up to 8 at once, most urgent first; closer threats draw stronger.
   - **Stealth panel:** status line (HIDDEN / SUSPICIOUS / SEARCHING / COMPROMISED, with hysteresis so it never flickers), a segmented **visibility** meter (how lit you are; amber while your torch is on) and a segmented **noise** meter that pulses with every footstep.
   - **Hearing marker:** a small marker under the noise meter sits at the distance of the nearest hostile. When your noise reaches it, that NPC hears you (meter turns amber; red when you are close enough for a high alert) — the same thresholds the noise system uses.
   - Detection is not persistent: it calms down along a smooth exponential curve (roughly halved every 2.5 s after losing sight). Companions and friendly squads never appear.
@@ -110,7 +110,6 @@ Based on the classic addon **«Stealth 2.0.1»** (by xcvb), extended with a full
 | `icon` | ON | Show the stealth panel (status, visibility and noise meters) |
 | `hud_indicators` | ON | Directional threat indicators around the crosshair |
 | `hud_notice_min` | 15 % | Weakest detection the HUD shows, for the white arc and SUSPICIOUS (5–90 %). Display only |
-| `hud_ignore_busy` | ON | Enemies fighting someone else are not shown as noticing you until they see you. Display only |
 | `hud_scale` | 1.0 | HUD size (0.6–1.6) |
 | `hud_opacity` | 0.9 | HUD opacity (0.3–1) |
 | `hud_ind_scale` | 0.8 | Threat indicator size, on top of `hud_scale` (0.5–1.5); smaller also brings them closer to the crosshair |
@@ -265,18 +264,25 @@ The log and the STATS block are off by default. When reporting a problem, turn o
 
 ## Changelog
 
-### 2026-12-22 — v5.43: HUD and mutant alert changes by Expand
+### 2026-12-22 — v5.43: Patch Notes
 
-All of these changes were made by **Expand** (thanks again!) and adopted with a lower starting value for `hud_notice_min`.
+This update makes the stealth HUD easier to read and reduces unnecessary NPC alerts caused by nearby mutants.
 
-- **The HUD turns red only while an enemy sees you** (`stealth_ui.script`, `stealth_hud.script`). Enemies who are after you without seeing you are now amber (SEARCHING).
-- **New option `hud_notice_min`** (15 %): weaker detection is not shown, so brief glimpses no longer trigger the HUD. Before, the arc appeared at 3 % and SUSPICIOUS at 12 %.
-- **New option `hud_ignore_busy`** (ON): an enemy who is fighting someone else is not shown as noticing you until they really see you. Both options change only the HUD, not how NPCs detect you.
-- **Mutant sounds alert NPCs only from nearby and for a shorter time** (`xr_danger.script`, new options `mutant_sound_dist`, 30 m, and `mutant_sound_time`, 20 s).
-  - Before, steps, growls and cries of pain kept camps on alert from much farther away and for up to 75 s. NPCs alerted by hits or gunfire stay on alert as long as before.
-- **Monster alarm** (`stealth_noise.script`): only mutants hostile to you raise it, and only the stalkers who see the mutant or are within 30 m of it react.
-- **The log and the STATS telemetry are off by default** (`logging`, `log_stats`). Turn them on in MCM when you report a problem. If you already saved them as ON in MCM, they stay on.
-- **Without AlifeTactics and Useful Idiots,** NPCs are no longer alerted by fights that are not theirs (`xr_danger.script`).
+#### HUD & Interface
+- Changed the red threat indicator to appear only while an enemy can see you. Enemies pursuing you without visual contact are now shown in amber.
+- Enemies engaged with other targets are no longer displayed until they see you.
+- Added the "Detection shown from (%)" setting, which hides weak detection. Default: 15%. Previously, indicators appeared at 3% and the SUSPICIOUS status at 12%.
+
+#### AI
+- Reduced the distance at which mutant sounds alert NPCs to 30 m, and the resulting alert to 20 seconds. Both values can be adjusted in MCM. Alerts caused by hits or gunfire are unchanged.
+- Changed mutant alarms so that only hostile mutants trigger them. Stalkers now respond only if they can see the mutant or are within 30 m of it.
+- Fixed an issue where NPCs could be alerted by fights between neutral parties when playing without AlifeTactics and Useful Idiots.
+
+#### Settings
+- Logging and STATS telemetry are now disabled by default. Existing saved settings are not affected. Enable both in MCM before reporting an issue.
+
+#### Credits
+- Special thanks to Expand for developing the HUD and AI changes in this update.
 
 ### 2026-12-21 — v5.42: bug fixes from a code review and gameplay adjustments
 
