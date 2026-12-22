@@ -302,7 +302,7 @@
 		<text>Monster alarm radius</text>
 	</string>
 	<string id="ui_mcm_stealth_monster_alarm_radius_desc">
-		<text>When a monster spots you, it alarms nearby stalkers within this radius. "0" disables this alarm.</text>
+		<text>When a hostile mutant spots you, it alarms hostile stalkers within this radius who see it or are within 30 m of it (at most once per 10 seconds per mutant). "0" disables this alarm.</text>
 	</string>
 
 	<string id="ui_mcm_stealth_monster_alarm_dur">
@@ -373,7 +373,31 @@
 		<text>Threat indicators</text>
 	</string>
 	<string id="ui_mcm_stealth_hud_indicators_desc">
-		<text>Arcs around the crosshair pointing at every hostile NPC that is noticing you. The arc fills as their detection rises: white = noticing, amber = searching, red = they see you.</text>
+		<text>Arcs around the crosshair pointing at every hostile NPC that is noticing you. The arc fills as their detection rises: white = noticing, amber = searching or after you without seeing you, red = they see you.</text>
+	</string>
+	<string id="ui_mcm_stealth_mutant_sound_dist">
+		<text>Mutant sounds alert NPCs within (m)</text>
+	</string>
+	<string id="ui_mcm_stealth_mutant_sound_dist_desc">
+		<text>NPCs go on alert when they hear a hostile mutant within this distance (metres), even behind a wall. "0" = mutant sounds never alert them. NPCs still react to mutants they see and to attacks.</text>
+	</string>
+	<string id="ui_mcm_stealth_mutant_sound_time">
+		<text>Alert after a mutant sound (s)</text>
+	</string>
+	<string id="ui_mcm_stealth_mutant_sound_time_desc">
+		<text>How many seconds NPCs stay on alert after the last sound of a hostile mutant. Every new sound within the distance above starts the time again. Lower = camps calm down sooner. No effect when that distance is "0".</text>
+	</string>
+	<string id="ui_mcm_stealth_hud_notice_min">
+		<text>Detection shown from (%)</text>
+	</string>
+	<string id="ui_mcm_stealth_hud_notice_min_desc">
+		<text>How far an enemy's detection of you must rise before the HUD shows it (white arc and SUSPICIOUS). Higher: fewer warnings from brief glimpses, but later ones. Changes only the HUD, not how NPCs detect you.</text>
+	</string>
+	<string id="ui_mcm_stealth_hud_ignore_busy">
+		<text>Ignore enemies busy fighting</text>
+	</string>
+	<string id="ui_mcm_stealth_hud_ignore_busy_desc">
+		<text>On: an enemy who is fighting someone else is not shown as noticing you until he really sees you, so the warning can come late. Off: every enemy who is noticing you is shown. Changes only the HUD.</text>
 	</string>
 	<string id="ui_mcm_stealth_hud_scale">
 		<text>HUD size</text>

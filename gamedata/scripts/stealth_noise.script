@@ -223,8 +223,10 @@ function investigate(npc, pos, alert_lvl)
 	end
 end
 
+local ALARM_NEAR_SQR = 30 * 30  -- Within 30 m of the monster a stalker needs no sight of it
+
 function alarm_nearby(obj, radius, dur)
-	-- Alert every stalker within `radius` of `obj` (used by stealth_ui when a monster sees the actor)
+	-- Alert the stalkers within `radius` of `obj` that see it or are close to it (used by stealth_ui when a monster sees the actor)
 	if not obj then return end                      -- Nothing to alarm
 	purge_stale()                                    -- Drop dead ids first
 	local r2 = (radius or 150) ^ 2                   -- Squared radius for distance comparisons (default 150 m)
@@ -234,7 +236,8 @@ function alarm_nearby(obj, radius, dur)
 	for id in pairs(stealth_noise.online_npcs) do    -- Loop over the registry
 		local npc = level.object_by_id(id)           -- Resolve the NPC
 		if npc and npc:alive() and IsStalker(npc) and not npc:has_info("npcx_is_companion") and is_hostile_to_actor(npc) and not (xr_combat_ignore and xr_combat_ignore.is_peaceful_npc and xr_combat_ignore.is_peaceful_npc(npc)) then  -- Relevant hostile stalker
-			if obj:position():distance_to_sqr(npc:position()) < r2 then  -- Within alarm radius
+			local d2 = obj:position():distance_to_sqr(npc:position())
+			if d2 < r2 and (d2 < ALARM_NEAR_SQR or npc:see(obj)) then  -- Within alarm radius, and close to it or seeing it
 				visual_memory_manager.alarm_boost[id] = tg + dur  -- Boost their detection accumulation for the duration
 				suspect(npc, dur + 1000)             -- Mark them suspect a bit longer
 				investigate(npc, obj:position(), 2)  -- Send them to investigate at high alert

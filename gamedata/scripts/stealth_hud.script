@@ -7,8 +7,8 @@
 --     on a ring around the crosshair, pointing towards that NPC. The arc fills from its
 --     centre outwards as their meter rises.
 --       white  -> they are noticing something
---       amber  -> they are searching (alarm, investigating a noise, in danger state)
---       red    -> they see you / fight you (pulses when it happens)
+--       amber  -> they are searching (alarm, noise, danger state) or after you without seeing you
+--       red    -> they see you (pulses when it happens)
 --
 --  2. Stealth panel (movable, MCM icon_x / icon_y):
 --       status line   HIDDEN / SUSPICIOUS / SEARCHING / COMPROMISED
@@ -343,7 +343,7 @@ end
 ------------------------------------------------------------------------------- threat indicators
 
 local function threat_colour(t)
-	if t.seen or t.combat then return COL.red, true end
+	if t.seen then return COL.red, true end
 	if t.alert then return COL.amber, false end
 	return mix(COL.white, COL.amber, clamp((t.meter - 0.5) * 2, 0, 1)), false  -- Warms up as the meter fills
 end
@@ -354,7 +354,7 @@ function StealthHud:UpdateIndicators(tg, dt)
 	-- pick the most urgent threats
 	local list = {}
 	for id, t in pairs(threats) do
-		list[#list + 1] = {id = id, p = ((t.seen or t.combat) and 3 or t.alert and 2 or 1) + t.meter}
+		list[#list + 1] = {id = id, p = (t.seen and 3 or t.alert and 2 or 1) + t.meter}
 	end
 	table.sort(list, function(a, b) return a.p > b.p end)
 	local wanted = {}

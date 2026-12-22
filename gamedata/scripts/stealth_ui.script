@@ -2,11 +2,11 @@
 -- by xcvb / Reworked
 --
 -- Runs every 100 ms (actor_on_update) and publishes what the HUD (stealth_hud.script) draws:
---   threats[id]      = {meter 0..1, seen, combat, alert, dist}  for every relevant hostile stalker or monster
+--   threats[id]      = {meter 0..1, seen, alert, dist}  for every relevant hostile stalker or monster
 --   status           = 0 hidden, 1 suspicious, 2 searching, 3 compromised (with hysteresis)
 --   nearest_hostile  = distance (m) to the closest hostile stalker or monster, or nil
 -- It also keeps the per-NPC detection meters decaying when the engine stops evaluating
--- an NPC, and raises the monster alarm when a monster spots the actor.
+-- an NPC, and raises the monster alarm when a hostile monster spots the actor.
 
 STEALTH_REWORKED = true  -- Marker checked by stealth_compat.script (this file is Stealth Overhaul Reworked's own)
 
@@ -17,7 +17,6 @@ status = STATUS_HIDDEN -- Global stealth status (read by stealth_hud)
 nearest_hostile = nil  -- Distance in metres to the closest hostile (nil = none within range)
 
 local THREAT_RANGE_SQR = 150 * 150  -- Hostiles further than this are ignored by the HUD
-local SUSPICIOUS_MIN = 0.12         -- Meter fraction that turns the status to "suspicious"
 local HOLD_COMPROMISED = 2500       -- ms the "compromised" status is held after the last trigger
 local HOLD_SEARCHING = 1500         -- ms the "searching" status is held after the last trigger
 
@@ -36,6 +35,8 @@ local cfg = {}
 local function update_mcm_cache()
 	cfg.monster_alarm_radius = stealth_mcm.get_config("monster_alarm_radius")
 	cfg.monster_alarm_dur = stealth_mcm.get_config("monster_alarm_dur")
+	cfg.notice_min = stealth_mcm.get_config("hud_notice_min") / 100  -- Meter fraction that turns the status to "suspicious"
+	cfg.ignore_busy = stealth_mcm.get_config("hud_ignore_busy")
 end
 
 local alive = stealth_util.alive
@@ -148,6 +149,8 @@ function stealth_ui_update()
 	local new_threats = {}
 	local nearest_d2 = nil
 	local max_meter = 0
+	local max_id, max_d2 = nil, nil  -- Who the strongest meter belongs to (for the log)
+	local notice_min, ignore_busy = cfg.notice_min, cfg.ignore_busy
 	local any_seen, any_alert = false, false
 	local dead = {}
 
@@ -167,27 +170,32 @@ function stealth_ui_update()
 					if monster then monster_alarm(obj, id, seen_by[id] == true, monster_radius, monster_dur) end
 				end
 				local seen = seen_by[id] == true
-				local enemy = obj:best_enemy()
+				-- best_enemy() of a monster is any remembered enemy; get_enemy() is the one it hunts now
+				local enemy
+				if monster then enemy = obj:get_enemy() else enemy = obj:best_enemy() end
+				-- After the player without seeing him: "searching", never "compromised"
 				local combat = enemy ~= nil and enemy:id() == actor_id
 				local thr = obj:visibility_threshold() or 35
 				local meter = seen and 1 or clamp((vis_acc[id] or 0) / (thr > 0 and thr or 35), 0, 1)
 				local st = db.storage[id]
 				local vma = alarm_boost[id]
-				local alert = (vma and vma > tg) or stealth_noise.is_suspect(obj)
+				local alert = combat or (vma and vma > tg) or stealth_noise.is_suspect(obj)
 					or (st and st.danger_flag and danger_is_about_actor(obj, id, actor_id)) or false
 
-				if meter > max_meter then max_meter = meter end
-				if seen or combat then any_seen = true end
+				-- Fighting someone else: a partly filled meter is not shown, being seen still is (display only)
+				local busy = ignore_busy and enemy ~= nil and not combat and not seen
+				local noticing = meter >= notice_min and not busy
+
+				if noticing and meter > max_meter then max_meter, max_id, max_d2 = meter, id, d2 end
+				if seen then any_seen = true end
 				if alert then any_alert = true end
-				if meter >= 0.03 or seen or combat or alert then
-					new_threats[id] = {meter = meter, seen = seen, combat = combat, alert = alert, dist = math.sqrt(d2)}
+				if noticing or seen or alert then
+					new_threats[id] = {meter = meter, seen = seen, alert = alert, dist = math.sqrt(d2)}
 				end
 			else
 				seen_by[id] = nil
 				if monster and see_pass then monster_alarm(obj, id, obj:see(actor), monster_radius, monster_dur) end
 			end
-		elseif IsMonster(obj) and see_pass then
-			monster_alarm(obj, id, obj:see(actor), monster_radius, monster_dur)  -- Non-hostile monster: alarm only
 		end
 	end
 
@@ -205,7 +213,7 @@ function stealth_ui_update()
 		status = STATUS_COMPROMISED
 	elseif tg < searching_until then
 		status = STATUS_SEARCHING
-	elseif max_meter >= SUSPICIOUS_MIN then
+	elseif max_meter > 0 then
 		status = STATUS_SUSPICIOUS
 	else
 		status = STATUS_HIDDEN
@@ -214,7 +222,8 @@ function stealth_ui_update()
 	if status ~= last_logged_status then
 		last_logged_status = status
 		stealth_log.count("hud_" .. STATUS_NAMES[status])
-		stealth_log.log(string.format("HUD status: %s (strongest meter %.0f%%, nearest hostile %s)", STATUS_NAMES[status], max_meter * 100,
+		stealth_log.log(string.format("HUD status: %s (strongest meter %.0f%%%s, nearest hostile %s)", STATUS_NAMES[status], max_meter * 100,
+			max_id and string.format(" by ID %d at %.1f m", max_id, math.sqrt(max_d2)) or "",
 			nearest_hostile and string.format("%.1f m", nearest_hostile) or "none"), "HUD")
 	end
 end

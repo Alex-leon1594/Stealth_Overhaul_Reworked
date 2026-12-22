@@ -109,6 +109,136 @@ local function danger_time_of(danger, npc)
 	return ok and tonumber(t) or 0
 end
 
+local function check_script_danger(id)
+	if (script_danger[id]) then
+		-- Coerce values: set_script_danger is public API and other mods may pass `false`.
+		if (time_global() < (tonumber(script_danger[id].danger_time) or 0) + (tonumber(script_danger[id].danger_inertion) or 0)) then
+			return true
+		else
+			script_danger[id] = nil
+		end
+	end
+	return false
+end
+
+-- Row value of a danger type as a number (the actor has his own rows); 0 for a missing row.
+-- Useful Idiots (part of GAMMA) turns the rows into condlists: resolve them as the evaluators do.
+local parsed_rows = {}
+local function row_number(npc, rows, actor_rows, bd_type, from_actor)
+	local src = (from_actor and actor_rows or rows)[ bd_types[bd_type] ]
+	if type(src) ~= "string" then return tonumber(src) or 0 end
+	local plain = tonumber(src)
+	if plain then return plain end
+	local list = parsed_rows[src]
+	if not list then
+		list = xr_logic.parse_condlist(npc, bd_types[bd_type], "danger_row", src)
+		parsed_rows[src] = list
+	end
+	return list and tonumber(xr_logic.pick_section_from_condlist(db.actor, npc, list)) or 0
+end
+
+-- MCM: how close (m) and how recent (ms) a mutant's sound must be to alert an NPC. nil = no limit of our own
+local mutant_sound_dist_sqr, mutant_sound_time
+
+local function update_mcm_cache()
+	local dist = stealth_mcm.get_config("mutant_sound_dist")
+	local sec = stealth_mcm.get_config("mutant_sound_time")
+	mutant_sound_dist_sqr = dist < 70 and dist * dist or nil  -- From 70 m on only the limit of xr_combat_ignore.is_enemy counts
+	mutant_sound_time = sec < 75 and sec * 1000 or nil        -- 75 s is the enemy_sound row in xr_danger.ltx
+end
+
+local function script_danger_live(id)
+	-- AlifeTactics keeps the stamps in its own table (every stamp there has a grade, so nil = none)
+	return check_script_danger(id) or (at_danger and at_danger.get_script_danger and at_danger.get_script_danger(id) ~= nil) or false
+end
+
+-- Remember how long the present alert lasts without any later mutant sound (see on_eval_danger)
+local function hold_alert(st, until_time)
+	if st.danger_flag and st.stealth_alert_until and st.stealth_alert_until > until_time then return end
+	st.stealth_alert_until = until_time
+end
+
+-- Is this danger a reason to stay alert, or one the evaluators ignore (a neutral's shot, a strange corpse)?
+local function keeps_alert(npc, danger, bd_type, source)
+	if bd_type == danger_object.grenade or bd_type == danger_object.attacked or is_actor_danger(danger) then return true end
+	if not (source and (IsStalker(source) or IsMonster(source))) then return false end
+	if bd_type == danger_object.entity_corpse then
+		return IsStalker(source) and character_community(source) == character_community(npc)
+	end
+	return npc:relation(source) >= 2
+end
+
+-- Far or old mutant sounds alert nobody. Runs on npc_on_eval_danger because AlifeTactics replaces the
+-- evaluator of this file but sends the same callback.
+-- The engine ranks an enemy's sound above every other danger, so a mutant sound also hides a hit, a corpse or a
+-- gunshot (or a closer mutant) the NPC is alert about: nothing is vetoed until that alert would have ended by itself.
+-- A mutant's cry of pain is a danger type of its own (entity_attacked); it follows the same limits.
+local function on_eval_danger(npc, flags)
+	if not (npc and flags) or flags.ret_value == false then return end
+	if not (mutant_sound_dist_sqr or mutant_sound_time) then return end
+	local danger = npc:best_danger()
+	local st = danger and db.storage[npc:id()]
+	if not st then return end
+
+	local tg = time_global()
+	local bd_type = danger:type()
+	local source = danger:dependent_object() or danger:object()
+	local is_sound = bd_type == danger_object.enemy_sound or bd_type == danger_object.entity_attacked
+	if not (is_sound and source and IsMonster(source)) then
+		if keeps_alert(npc, danger, bd_type, source) then
+			hold_alert(st, danger_time_of(danger, npc) + row_number(npc, DangerInertion, DangerInertionActor, bd_type, is_actor_danger(danger)))
+		end
+		return
+	end
+
+	local heard = tonumber(danger:time())
+	local too_old = mutant_sound_time and heard and tg - heard > mutant_sound_time
+	local pos = danger:position()
+	local too_far = mutant_sound_dist_sqr and pos and pos:distance_to_sqr(npc:position()) >= mutant_sound_dist_sqr
+	if not (too_old or too_far) then
+		if heard and npc:relation(source) >= 2 then
+			hold_alert(st, heard + (mutant_sound_time or row_number(npc, DangerInertion, DangerInertionActor, bd_type, false)))
+		end
+		return
+	end
+
+	if st.danger_flag and st.stealth_alert_until and tg < st.stealth_alert_until then return end  -- An earlier alert still runs
+	if st.stealth_known_until and tg < st.stealth_known_until then return end                     -- Was hit or shot at (see below)
+	if script_danger_live(npc:id()) or npc:see(source) then return end
+	flags.ret_value = false
+end
+
+-- Hits and enemy gunfire that come while a mutant sound hides them from best_danger are remembered here.
+-- Handlers of their own: Useful Idiots empties npc_on_hit_callback and skips npc_on_hear_callback during a danger.
+-- shortcut: a corpse found behind a mutant sound is not remembered, add it if players notice.
+local function remember_danger(npc, bd_type, who_id)
+	local st = db.storage[npc:id()]
+	if not st or npc:best_enemy() then return end
+	if xr_combat_ignore and (xr_combat_ignore.is_peaceful_npc and xr_combat_ignore.is_peaceful_npc(npc)
+		or xr_combat_ignore.npc_in_safe_zone and xr_combat_ignore.npc_in_safe_zone(npc)) then return end
+	local known_until = time_global() + row_number(npc, DangerInertion, DangerInertionActor, bd_type, who_id == AC_ID)
+	if st.stealth_known_until and st.stealth_known_until > known_until then return end
+	st.stealth_known_until = known_until
+end
+
+local function remember_hit(npc, amount, local_direction, who, bone_index)
+	if bone_index == "from_death_callback" or not (npc and who and IsStalker(npc)) then return end
+	if not (IsStalker(who) or IsMonster(who)) or who:id() == npc:id() then return end
+	remember_danger(npc, danger_object.attacked, who:id())
+end
+
+local GUNFIRE = { WPN_shoot = danger_object.attack_sound, WPN_hit = danger_object.bullet_ricochet }
+
+local function remember_gunfire(npc, who_id, s_type, dist)
+	local bd_type = GUNFIRE[s_type]
+	if not (bd_type and npc and IsStalker(npc)) then return end
+	local who = who_id and db.storage[who_id] and db.storage[who_id].object
+	if not (who and (IsStalker(who) or IsMonster(who)) and npc:relation(who) >= 2) then return end
+	if dist < row_number(npc, DangerIgnore, DangerIgnoreActor, bd_type, who_id == AC_ID) then
+		remember_danger(npc, bd_type, who_id)
+	end
+end
+
 local function npc_on_hear_callback(npc,who_id,s_type,dist,sound_power,sound_position)
 	if not (IsStalker(npc)) then
 		return
@@ -132,6 +262,10 @@ local function npc_on_hear_callback(npc,who_id,s_type,dist,sound_power,sound_pos
 
 		if not (IsStalker(who) or IsMonster(who)) then
 			return
+		end
+
+		if (s_type == "MST_damage" and mutant_sound_dist_sqr and dist >= mutant_sound_dist_sqr and IsMonster(who)) then
+			return  -- MCM: a mutant's cry of pain this far alerts nobody
 		end
 
 		if (xr_combat_ignore.ignore_enemy_by_overrides(npc,who)) then
@@ -263,25 +397,17 @@ local function is_danger(npc, best_danger)
 			return false
 		end
 
-		-- Finally, check if the danger source is considered an enemy
+		-- Finally, check if the danger source is considered an enemy.
+		-- is_enemy does not test the relation itself: without this, neutral fights alert the NPC.
+		if npc:relation(best_danger_object) < 2 then
+			return false
+		end
 		if not xr_combat_ignore.is_enemy(npc, best_danger_object, true) then
 			return false
 		end
 
 		return danger_in_radius(npc, best_danger, bd_type)
 	end
-end
-
-local function check_script_danger(id)
-	if (script_danger[id]) then
-		-- Coerce values: set_script_danger is public API and other mods may pass `false`.
-		if (time_global() < (tonumber(script_danger[id].danger_time) or 0) + (tonumber(script_danger[id].danger_inertion) or 0)) then
-			return true
-		else
-			script_danger[id] = nil
-		end
-	end
-	return false
 end
 
 -----------------------------------------------------------------------------
@@ -291,6 +417,11 @@ function on_game_start()
 	RegisterScriptCallback("npc_on_hit_callback",npc_on_hit_callback)
 	RegisterScriptCallback("npc_on_hear_callback",npc_on_hear_callback)
 	RegisterScriptCallback("npc_on_death_callback",npc_on_death_callback)
+	update_mcm_cache()
+	RegisterScriptCallback("on_option_change",update_mcm_cache)
+	RegisterScriptCallback("npc_on_eval_danger",on_eval_danger)
+	RegisterScriptCallback("npc_on_hit_callback",remember_hit)
+	RegisterScriptCallback("npc_on_hear_callback",remember_gunfire)
 end
 
 ----------------------------------------------------------------------------------------------------------------------

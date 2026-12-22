@@ -28,7 +28,7 @@
 
 STEALTH_REWORKED = true  -- Marker checked by stealth_compat.script (this file is Stealth Overhaul Reworked's own)
 
-MOD_VERSION = "5.42"
+MOD_VERSION = "5.43"
 
 local LOG_NAME      = "stealth_overhaul.log"
 local OLD_LOG_NAME  = "stealth_overhaul.old.log"
@@ -76,12 +76,12 @@ local function cfg(key)
 end
 
 -- Hot-path settings, cached (refreshed on MCM changes and once per second)
-local cached = {logging = true, stats = true, interval_ms = 60000, debugx = false}
+local cached = {logging = false, stats = false, interval_ms = 60000, debugx = false}
 local cached_until = 0
 
 local function refresh_cache()
-	cached.logging = cfg("logging") ~= false
-	cached.stats = cfg("log_stats") ~= false
+	cached.logging = cfg("logging") == true
+	cached.stats = cfg("log_stats") == true
 	cached.interval_ms = (tonumber(cfg("log_stats_interval")) or 60) * 1000
 	cached.debugx = cfg("debugx") == true
 end
@@ -372,7 +372,7 @@ function stealth_log.dump_session_info()
 	stealth_log.log(world_line(), "SYSTEM")
 	for _, l in ipairs(mcm_lines()) do stealth_log.log("MCM " .. l, "CONFIG") end
 	local interval = tonumber(cfg("log_stats_interval")) or 60
-	stealth_log.log(fmt("Telemetry: STATS every %ds (%s) | debug lines: %s", interval, cfg("log_stats") == false and "off" or "on", cfg("debugx") and "on" or "off"), "SYSTEM")
+	stealth_log.log(fmt("Telemetry: STATS every %ds (%s) | debug lines: %s", interval, cfg("log_stats") == true and "on" or "off", cfg("debugx") and "on" or "off"), "SYSTEM")
 	stealth_log.log(sep, "SYSTEM")
 end
 

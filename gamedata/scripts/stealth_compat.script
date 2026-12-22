@@ -25,7 +25,7 @@ ORIGINAL_ADDON_FILES = { "light_gem_mcm.script" }
 
 -- A text id added by a recent version: when it does not translate, another mod's
 -- ui_st_stealth.xml (a translation pack, an older Stealth) overrides ours.
-local TEXT_PROBE = "ui_mcm_stealth_fog_vision"
+local TEXT_PROBE = "ui_mcm_stealth_mutant_sound_dist"
 
 local FALLBACK = {   -- English, used when our own texts are the ones missing
 	st_stealth_compat_replaced = "Stealth Overhaul Reworked: another mod replaces %s. Move Stealth Overhaul Reworked to the bottom of the MO2 mod list (highest priority, it must win).",

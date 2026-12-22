@@ -1,4 +1,4 @@
-# Stealth_Overhaul_Reworked_v5.42
+# Stealth_Overhaul_Reworked_v5.43
 
 Complete stealth overhaul for **STALKER Anomaly** (GAMMA-compatible).
 Based on the classic addon **«Stealth 2.0.1»** (by xcvb), extended with a full package of new stealth mechanics: view range and fog, footstep noise, a new stealth HUD, silent takedowns and a redesigned detection formula.
@@ -30,7 +30,7 @@ Based on the classic addon **«Stealth 2.0.1»** (by xcvb), extended with a full
   - With AlifeTactics installed (`noise_handoff`, default ON), hostile footstep alerts are left to AT and the noise meter shows AT's own radius (5 m per step, sprint ×1.6, crouched movement silent, surface and rain factors).
 - **Squad alarm propagation** (`visual_memory_manager.script`)
   - When an NPC spots you, nearby squad members (within 200 m, MCM `squad_alert_range`) get an alarm boost (×1.6 detection, MCM `squad_alert_dur`).
-  - Monsters that see you alarm nearby stalkers (MCM `monster_alarm_radius`, default 150 m; MCM `monster_alarm_dur`). Both radii/durations are configurable live — set to 0 to disable.
+  - Hostile monsters that see you alarm the hostile stalkers around them (MCM `monster_alarm_radius`, default 150 m; MCM `monster_alarm_dur`) who see the monster or are within 30 m of it. Both radii/durations are configurable live — set to 0 to disable.
 - **NPC muzzle flashes** (ported from *NPC's can't see through foliage 1.8.2*)
   - NPCs that fire a non-silenced weapon become highly visible for 0.2 s (×7 detection) — you can spot shooters in the dark.
 - **Terrain-dependent camouflage** (ported from *NPC's can't see through foliage 1.8.2*)
@@ -38,7 +38,7 @@ Based on the classic addon **«Stealth 2.0.1»** (by xcvb), extended with a full
 - **Dynamic campfire lighting** (`visual_memory_manager.script`, ported from *NPC's can't see through foliage 1.8.2*)
   - NPCs/monsters standing within 7 m of a burning campfire get +0.4 luminosity — targets near fires are easier to spot (no longer a static constant).
 - **Stealth HUD** (`stealth_hud.script`, fed by the detection model in `stealth_ui.script`)
-  - **Threat indicators:** an arc on a ring around the crosshair for every hostile NPC or monster that is noticing you, pointing towards them. The arc fills from its centre outwards as their detection rises — white (noticing) → amber (searching: alarm, investigating a noise) → red (they see you / fight you, with a pulse when it happens). Up to 8 at once, most urgent first; closer threats draw stronger.
+  - **Threat indicators:** an arc on a ring around the crosshair for every hostile NPC or monster that is noticing you, pointing towards them. The arc fills from its centre outwards as their detection rises — white (noticing) → amber (searching: alarm, investigating a noise, or after you without seeing you) → red (they see you, with a pulse when it happens). Detection below `hud_notice_min` and enemies busy fighting someone else (`hud_ignore_busy`) are not shown. Up to 8 at once, most urgent first; closer threats draw stronger.
   - **Stealth panel:** status line (HIDDEN / SUSPICIOUS / SEARCHING / COMPROMISED, with hysteresis so it never flickers), a segmented **visibility** meter (how lit you are; amber while your torch is on) and a segmented **noise** meter that pulses with every footstep.
   - **Hearing marker:** a small marker under the noise meter sits at the distance of the nearest hostile. When your noise reaches it, that NPC hears you (meter turns amber; red when you are close enough for a high alert) — the same thresholds the noise system uses.
   - Detection is not persistent: it calms down along a smooth exponential curve (roughly halved every 2.5 s after losing sight). Companions and friendly squads never appear.
@@ -88,7 +88,7 @@ Based on the classic addon **«Stealth 2.0.1»** (by xcvb), extended with a full
 3. Check the [incompatible mods and load order](#incompatible-mods-and-load-order) below. In MO2's mod list, the mod **lower** in the list has the **higher** priority and wins; Stealth Overhaul Reworked must win over every mod listed there.
 4. Launch the game — the mod is configured by default with all new mechanics **enabled**.
 
-> A few seconds after loading a save, the mod checks its own files. If another mod replaces one of its scripts or texts, or the original Stealth Overhaul is still active, a message on screen names the problem and how to fix it (also written to `stealth_overhaul.log`). No message means everything is in place.
+> A few seconds after loading a save, the mod checks its own files. If another mod replaces one of its scripts or texts, or the original Stealth Overhaul is still active, a message on screen names the problem and how to fix it (also written to `stealth_overhaul.log` if `Logging` is on). No message means everything is in place.
 
 ## Configuration (MCM)
 
@@ -109,6 +109,8 @@ Based on the classic addon **«Stealth 2.0.1»** (by xcvb), extended with a full
 | `rank_perception` | ON | Experienced NPCs notice you sooner (novice 0.85x … legend 1.2x) |
 | `icon` | ON | Show the stealth panel (status, visibility and noise meters) |
 | `hud_indicators` | ON | Directional threat indicators around the crosshair |
+| `hud_notice_min` | 15 % | Weakest detection the HUD shows, for the white arc and SUSPICIOUS (5–90 %). Display only |
+| `hud_ignore_busy` | ON | Enemies fighting someone else are not shown as noticing you until they see you. Display only |
 | `hud_scale` | 1.0 | HUD size (0.6–1.6) |
 | `hud_opacity` | 0.9 | HUD opacity (0.3–1) |
 | `hud_ind_scale` | 0.8 | Threat indicator size, on top of `hud_scale` (0.5–1.5); smaller also brings them closer to the crosshair |
@@ -121,8 +123,8 @@ Based on the classic addon **«Stealth 2.0.1»** (by xcvb), extended with a full
 | `npc_flash` | OFF | NPCs that see another NPC's active flashlight from afar get a brief vision boost. Adds immersion; off by default due to potential FPS impact on dense maps |
 | `michiko_patch` | OFF | Alternative (harsher) night-time luminosity curve |
 | `debugx` | OFF | Debug printing for the target NPC under your crosshair |
-| `logging` | ON | Write the dedicated log file (`logs/stealth_overhaul.log`) |
-| `log_stats` | ON | Periodic STATS telemetry block in the log (see *Diagnostic log* below) |
+| `logging` | OFF | Write the dedicated log file (`logs/stealth_overhaul.log`). Turn it on when you report a problem |
+| `log_stats` | OFF | Periodic STATS telemetry block in the log (see *Diagnostic log* below) |
 | `log_stats_interval` | 60 | Seconds between two STATS blocks (30–600) |
 | `noise` | ON | Enable the footstep noise system |
 | `noise_bar` | ON | Show the blue noise-level bar under the HUD icon (hide it without disabling the noise system) |
@@ -143,8 +145,10 @@ Based on the classic addon **«Stealth 2.0.1»** (by xcvb), extended with a full
 | `hide_corpse` | ON | Enable body hiding (crouch, face the body, hold the hide key 3 s). Turned off, hidden bodies count as normal ones again; turned back on, they are hidden again |
 | `hide_corpse_key` | K | Key to hold to hide a body (0 = unbound, set in MCM) |
 | `squad_weapon_warn` | ON | Every neutral squad member near you tells you to put your weapon away, not only the leader (vanilla). One voice per campfire, whatever their squad; up close they keep aiming at you instead of turning away |
-| `monster_alarm_radius` | 150 m | Radius: monsters that spot you alarm nearby stalkers (0 = disabled, 0–300) |
+| `monster_alarm_radius` | 150 m | Radius: hostile monsters that spot you alarm the stalkers who see them or are within 30 m of them (0 = disabled, 0–300) |
 | `monster_alarm_dur` | 4 s | Duration of the monster alarm boost (0–10 s) |
+| `mutant_sound_dist` | 30 m | NPCs go on alert when they hear a hostile mutant within this distance (0 = never, 70 = no extra limit) |
+| `mutant_sound_time` | 20 s | How long they stay on alert after its last sound (5–75, 75 = no extra limit) |
 | `squad_alert_range` | 200 m | Radius: squadmates of a spotting NPC get an alert boost (0 = disabled, 0–500) |
 | `squad_alert_dur` | 3 s | Duration of the squad alert boost (0–10 s) |
 | `at_disclosure_gate` | ON | When AlifeTactics is installed: squadmates only learn your position after an attack if they see you or are already fighting you (no "magic" squad-wide reveal) |
@@ -251,7 +255,7 @@ In a "Player spotted" line, `sight` is the view-range rule that applied (`in ran
 - The file is moved to `stealth_overhaul.old.log` when it grows past 4 MB. With `debugx` on, per-NPC footstep alerts, script-danger stamps and NVG rolls are also logged.
 - If another mod replaces the logging functions with empty ones (*GAMMA Anti-Stutter* does), they are put back after loading and the log says so once (`COMPAT`).
 
-When reporting a problem, attach `stealth_overhaul.log` together with the engine log (`xray_<user>.log`).
+The log and the STATS block are off by default. When reporting a problem, turn on `Logging` and the STATS option in MCM, reproduce the problem, and attach `stealth_overhaul.log` together with the engine log (`xray_<user>.log`).
 
 ## Balance tuning tips
 
@@ -260,6 +264,19 @@ When reporting a problem, attach `stealth_overhaul.log` together with the engine
 - Outfit noise stats are read from the `noise_k` line in the outfit section (add it to any outfit to make it quieter/louder).
 
 ## Changelog
+
+### 2026-12-22 — v5.43: HUD and mutant alert changes by Expand
+
+All of these changes were made by **Expand** (thanks again!) and adopted with a lower starting value for `hud_notice_min`.
+
+- **The HUD turns red only while an enemy sees you** (`stealth_ui.script`, `stealth_hud.script`). Enemies who are after you without seeing you are now amber (SEARCHING).
+- **New option `hud_notice_min`** (15 %): weaker detection is not shown, so brief glimpses no longer trigger the HUD. Before, the arc appeared at 3 % and SUSPICIOUS at 12 %.
+- **New option `hud_ignore_busy`** (ON): an enemy who is fighting someone else is not shown as noticing you until they really see you. Both options change only the HUD, not how NPCs detect you.
+- **Mutant sounds alert NPCs only from nearby and for a shorter time** (`xr_danger.script`, new options `mutant_sound_dist`, 30 m, and `mutant_sound_time`, 20 s).
+  - Before, steps, growls and cries of pain kept camps on alert from much farther away and for up to 75 s. NPCs alerted by hits or gunfire stay on alert as long as before.
+- **Monster alarm** (`stealth_noise.script`): only mutants hostile to you raise it, and only the stalkers who see the mutant or are within 30 m of it react.
+- **The log and the STATS telemetry are off by default** (`logging`, `log_stats`). Turn them on in MCM when you report a problem. If you already saved them as ON in MCM, they stay on.
+- **Without AlifeTactics and Useful Idiots,** NPCs are no longer alerted by fights that are not theirs (`xr_danger.script`).
 
 ### 2026-12-21 — v5.42: bug fixes from a code review and gameplay adjustments
 
@@ -657,7 +674,7 @@ Internal quality pass — no gameplay changes, no save compatibility breaks.
 
 - **xcvb** — original Stealth 2.0.1 addon
 - **xcvb** — blood pool and bloody footprint textures from *Blood pools with trails and steps* (<https://www.moddb.com/mods/stalker-anomaly/addons/blood-pools-with-trails-and-steps>)
-- **Expand** — v5.41 fixes: blood scent distance, noise alerts, HUD with revival mods, NPC night vision
+- **Expand** — v5.41 fixes: blood scent distance, noise alerts, HUD with revival mods, NPC night vision; v5.43: HUD display rules, mutant sound limits, monster alarm
 - **Alundaio** — NPC muzzle flash, terrain camo and campfire lighting ported from *NPC's can't see through foliage 1.8.2 DLTX*
 - Addon page: <https://www.moddb.com/mods/stalker-anomaly/addons/stealth1>
 

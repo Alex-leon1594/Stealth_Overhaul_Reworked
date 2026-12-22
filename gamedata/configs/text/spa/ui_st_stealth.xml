@@ -308,7 +308,7 @@
 		<text>Radio de alarma de monstruos</text>
 	</string>
 	<string id="ui_mcm_stealth_monster_alarm_radius_desc">
-		<text>Cuando un monstruo te ve, alerta a los stalkers cercanos dentro de este radio. "0" desactiva esta alarma.</text>
+		<text>Cuando un mutante hostil te ve, alerta a los stalkers hostiles dentro de este radio que lo ven o están a menos de 30 m de él (como máximo una vez cada 10 segundos por mutante). "0" desactiva esta alarma.</text>
 	</string>
 
 	<string id="ui_mcm_stealth_monster_alarm_dur">
@@ -379,7 +379,31 @@
 		<text>Indicadores de amenaza</text>
 	</string>
 	<string id="ui_mcm_stealth_hud_indicators_desc">
-		<text>Arcos alrededor de la mira que apuntan a cada NPC hostil que te está notando. El arco se llena a medida que sube su detección: blanco = te nota, ámbar = te busca, rojo = te ve.</text>
+		<text>Arcos alrededor de la mira que apuntan a cada NPC hostil que te está notando. El arco se llena a medida que sube su detección: blanco = te nota, ámbar = te busca o te persigue sin verte, rojo = te ve.</text>
+	</string>
+	<string id="ui_mcm_stealth_mutant_sound_dist">
+		<text>Sonidos de mutantes alertan hasta (m)</text>
+	</string>
+	<string id="ui_mcm_stealth_mutant_sound_dist_desc">
+		<text>Los NPC se ponen en alerta cuando oyen a un mutante hostil dentro de esta distancia (metros), incluso tras una pared. "0" = los sonidos de mutantes nunca los alertan. Siguen reaccionando a los mutantes que ven y a los ataques.</text>
+	</string>
+	<string id="ui_mcm_stealth_mutant_sound_time">
+		<text>Alerta tras un sonido de mutante (s)</text>
+	</string>
+	<string id="ui_mcm_stealth_mutant_sound_time_desc">
+		<text>Cuántos segundos siguen en alerta los NPC tras el último sonido de un mutante hostil. Cada sonido nuevo dentro de la distancia anterior reinicia el tiempo. Más bajo = los campamentos se calman antes. Sin efecto si esa distancia es "0".</text>
+	</string>
+	<string id="ui_mcm_stealth_hud_notice_min">
+		<text>Mostrar detección desde (%)</text>
+	</string>
+	<string id="ui_mcm_stealth_hud_notice_min_desc">
+		<text>Cuánto debe subir la detección de un enemigo para que el HUD la muestre (arco blanco y estado de sospecha). Más alto: menos avisos por vistazos breves, pero más tardíos. Solo cambia el HUD, no cómo te detectan los NPC.</text>
+	</string>
+	<string id="ui_mcm_stealth_hud_ignore_busy">
+		<text>Ignorar enemigos en combate</text>
+	</string>
+	<string id="ui_mcm_stealth_hud_ignore_busy_desc">
+		<text>Activado: un enemigo que lucha contra otro no se muestra como si te estuviera notando hasta que te ve de verdad, así que el aviso puede llegar tarde. Desactivado: se muestran todos los enemigos que te están notando. Solo cambia el HUD.</text>
 	</string>
 	<string id="ui_mcm_stealth_hud_scale">
 		<text>Tamaño de la HUD</text>

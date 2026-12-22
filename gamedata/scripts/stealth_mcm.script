@@ -19,6 +19,8 @@ local defaults = {          -- Fallback values used when MCM is not installed
 	["rank_perception"] = true,  -- Experienced NPCs notice you sooner (novice 0.85x ... legend 1.2x)
 	["icon"] = true,        -- Show the stealth panel (status, visibility and noise meters)
 	["hud_indicators"] = true,  -- Directional threat indicators around the crosshair
+	["hud_notice_min"] = 15,    -- Percent: weaker detection is not shown on the HUD (white arc, "suspicious")
+	["hud_ignore_busy"] = true,  -- HUD: hostiles fighting someone else are not shown as noticing you
 	["hud_scale"] = 1,      -- HUD size multiplier
 	["hud_opacity"] = 0.9,  -- HUD opacity
 	["hud_ind_scale"] = 0.8,     -- Threat indicator size, on top of hud_scale
@@ -29,8 +31,8 @@ local defaults = {          -- Fallback values used when MCM is not installed
 	["icon_y"] = 650,       -- Stealth panel Y position (0-1000)
 	["michiko_patch"] = false,  -- Alternative (harsher) night luminosity curve
 	["debugx"] = false,     -- Debug printing for the targeted NPC
-	["logging"] = true,     -- Write the dedicated log file (logs/stealth_overhaul.log)
-	["log_stats"] = true,   -- Periodic STATS telemetry block in the log (FPS, vision hook, detection, events)
+	["logging"] = false,    -- Write the dedicated log file (logs/stealth_overhaul.log)
+	["log_stats"] = false,  -- Periodic STATS telemetry block in the log (FPS, vision hook, detection, events)
 	["log_stats_interval"] = 60,  -- Seconds between two STATS blocks
 	["nvg_val"] = 1,        -- Night-vision multiplier for NPCs that own NVGs (below 1 counts as 1, 0 = NVG system off)
 	["npc_flash"] = false,  -- Cross-NPC flashlight vision boost (may impact FPS on dense maps)
@@ -55,6 +57,8 @@ local defaults = {          -- Fallback values used when MCM is not installed
 	["squad_weapon_warn"] = true,   -- Whole neutral squads (not only the leader) tell you to put your weapon away
 	["monster_alarm_radius"] = 150,  -- Radius in metres: monsters that spot you alert nearby stalkers (0 = disabled)
 	["monster_alarm_dur"] = 4000,    -- Duration (ms) of the monster alarm boost
+	["mutant_sound_dist"] = 30,      -- Metres: mutant sounds from farther away alert no NPC (0 = never, 70 = no extra limit)
+	["mutant_sound_time"] = 20,      -- Seconds an NPC stays alert after a mutant's last sound (75 = no extra limit)
 	["squad_alert_range"] = 200,     -- Radius in metres: squadmates of a spotting NPC get an alert boost (0 = disabled)
 	["squad_alert_dur"] = 3000,      -- Duration (ms) of the squad alert boost
 	["at_disclosure_gate"] = true,   -- AT hit-disclosure gate: squadmates only learn your position when they see/fight you
@@ -111,6 +115,8 @@ function on_mcm_load()
 			{id = "rank_perception", type = "check", val = 1, def = true},                       -- Checkbox: rank-based perception
 			{id = "icon", type = "check", val = 1, def = true},                                  -- Checkbox: stealth panel
 			{id = "hud_indicators", type = "check", val = 1, def = true},                        -- Checkbox: threat indicators
+			{id = "hud_notice_min", type = "track", val = 2, min=5,max=90,step=5, def = defaults.hud_notice_min},  -- Slider: weakest detection shown (%)
+			{id = "hud_ignore_busy", type = "check", val = 1, def = defaults.hud_ignore_busy},   -- Checkbox: skip hostiles busy with another enemy
 			{id = "hud_scale", type = "track", val = 2, min=0.6,max=1.6,step=0.05, def = 1},     -- Slider: HUD size
 			{id = "hud_opacity", type = "track", val = 2, min=0.3,max=1,step=0.05, def = 0.9},   -- Slider: HUD opacity
 			{id = "hud_ind_scale", type = "track", val = 2, min=0.5,max=1.5,step=0.05, def = 0.8},  -- Slider: threat indicator size
@@ -125,8 +131,8 @@ function on_mcm_load()
 			{id = "michiko_patch", type = "check", val = 1, def = false},                       -- Checkbox: harsher night curve
 			{id= "divider_b", type = "line" },
 			{id = "debugx", type = "check", val = 1, def = false},                              -- Checkbox: debug output
-			{id = "logging", type = "check", val = 1, def = true},                              -- Checkbox: dedicated log file
-			{id = "log_stats", type = "check", val = 1, def = true},                            -- Checkbox: periodic STATS telemetry
+			{id = "logging", type = "check", val = 1, def = false},                             -- Checkbox: dedicated log file
+			{id = "log_stats", type = "check", val = 1, def = false},                           -- Checkbox: periodic STATS telemetry
 			{id = "log_stats_interval", type = "track", val = 2, min=30,max=600,step=30, def = 60},  -- Slider: STATS interval (s)
 			{id= "divider_c", type = "line" },
 			{id = "noise", type = "check", val = 1, def = true},                                -- Checkbox: noise system
@@ -151,6 +157,8 @@ function on_mcm_load()
 			{id= "divider_d", type = "line" },
 			{id = "monster_alarm_radius", type = "track", val = 2, min=0,max=300,step=5, def = 150},  -- Slider: monster alarm radius (0 = off)
 			{id = "monster_alarm_dur", type = "track", val = 2, min=0,max=10000,step=500, def = 4000},  -- Slider: monster alarm duration
+			{id = "mutant_sound_dist", type = "track", val = 2, min=0,max=70,step=5, def = defaults.mutant_sound_dist},  -- Slider: mutant sound distance (0 = off)
+			{id = "mutant_sound_time", type = "track", val = 2, min=5,max=75,step=5, def = defaults.mutant_sound_time},  -- Slider: alert time after a mutant sound
 			{id = "squad_alert_range", type = "track", val = 2, min=0,max=500,step=10, def = 200},  -- Slider: squad alert range (0 = off)
 			{id = "squad_alert_dur", type = "track", val = 2, min=0,max=10000,step=500, def = 3000},  -- Slider: squad alert duration
 			{id = "at_disclosure_gate", type = "check", val = 1, def = true},                        -- Checkbox: AT hit-disclosure gate
