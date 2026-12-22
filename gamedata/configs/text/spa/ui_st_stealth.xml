@@ -17,36 +17,65 @@
 		<text>Memoria</text>
 	</string>
 	<string id="ui_mcm_stealth_memory_desc">
-		<text>Multiplicador de memoria. (Si un NPC ya ha visto al objetivo, recibira una bonificacion en su vision contra dicho objetivo. Esta bonificacion disminuye con el tiempo; con el valor predeterminado de 1,0, el NPC tarda unos 100 segundos reales en reducir la bonificacion a 0 frente a ese objetivo). \n \n 
+		<text>Multiplicador de memoria. (Si un NPC ya ha visto al objetivo, recibira una bonificacion en su vision contra dicho objetivo. Esta bonificacion disminuye con el tiempo; con el valor predeterminado de 1,0, la bonificacion es fuerte los primeros segundos y casi desaparece a los 15-20 segundos reales). \n \n 
 			Predeterminado: 1,0
 		</text>
 	</string>
 
-	<string id="ui_mcm_stealth_luminocity">
-	<text>Luminosidad</text>
+	<string id="ui_mcm_stealth_notice_time_free">
+		<text>Tiempo de detección: stalkers tranquilos</text>
 	</string>
-	<string id="ui_mcm_stealth_luminocity_desc">
-		<text>Multiplicador de luminosidad. (Luz sobre el objeto) \n \n 
-			Predeterminado: 1,0
-		</text>
+	<string id="ui_mcm_stealth_notice_time_free_desc">
+		<text>Cuánto tardan en verte los stalkers que no sospechan nada. 2 = el doble de tiempo, 0,5 = la mitad. \n \n Por defecto: 1,0</text>
 	</string>
 
-	<string id="ui_mcm_stealth_distance">
-		<text>Distancia</text>
+	<string id="ui_mcm_stealth_notice_time_alert">
+		<text>Tiempo de detección: stalkers alertados</text>
 	</string>
-	<string id="ui_mcm_stealth_distance_desc">
-		<text>Multiplicador de distancia. (Distancia entre objetos, alcance y campo de vision) \n \n 
-			Predeterminado: 1,0
-		</text>
+	<string id="ui_mcm_stealth_notice_time_alert_desc">
+		<text>Cuánto tardan en verte los stalkers que ya están en peligro o en combate. Con el mismo valor siempre son más rápidos que los tranquilos. 2 = el doble de tiempo, 0,5 = la mitad. \n \n Por defecto: 1,0</text>
 	</string>
 
-	<string id="ui_mcm_stealth_velocity">
-		<text>Velocidad</text>
+	<string id="ui_mcm_stealth_notice_time_mutant">
+		<text>Tiempo de detección: mutantes</text>
 	</string>
-	<string id="ui_mcm_stealth_velocity_desc">
-		<text>Multiplicador de velocidad. (Velocidad del objeto) \n	\n 
-			Predeterminado: 1,0
-		</text>
+	<string id="ui_mcm_stealth_notice_time_mutant_desc">
+		<text>Cuánto tardan en verte los mutantes. 2 = el doble de tiempo, 0,5 = la mitad. \n \n Por defecto: 1,0</text>
+	</string>
+
+	<string id="ui_mcm_stealth_movement">
+		<text>Movimiento</text>
+	</string>
+	<string id="ui_mcm_stealth_movement_desc">
+		<text>Cuánto te delata tu velocidad. Más alto = moverse es más arriesgado, 0 = moverse no influye. Sin efecto si estás quieto. \n \n Por defecto: 1,0</text>
+	</string>
+
+	<string id="ui_mcm_stealth_night_light">
+		<text>Brillo de la noche para los NPC</text>
+	</string>
+	<string id="ui_mcm_stealth_night_light_desc">
+		<text>Lo bien que te ven de noche los NPC y los mutantes (de 21:00 a 4:00). Más bajo = noches más oscuras para ellos, es más difícil verte. No cambia nada en tu pantalla. Sin efecto con el parche de clima de Michiko activado. \n \n Por defecto: 3,5</text>
+	</string>
+
+	<string id="ui_mcm_stealth_armor_light">
+		<text>Visibilidad de la armadura ligera</text>
+	</string>
+	<string id="ui_mcm_stealth_armor_light_desc">
+		<text>Cuántas veces más rápido te detectan de cerca con armadura ligera. El efecto disminuye con la distancia. 1 = sin penalización. \n \n Por defecto: 1,35</text>
+	</string>
+
+	<string id="ui_mcm_stealth_armor_medium">
+		<text>Visibilidad de la armadura media</text>
+	</string>
+	<string id="ui_mcm_stealth_armor_medium_desc">
+		<text>Cuántas veces más rápido te detectan de cerca con armadura media o traje científico. El efecto disminuye con la distancia. 1 = sin penalización. \n \n Por defecto: 1,5</text>
+	</string>
+
+	<string id="ui_mcm_stealth_armor_heavy">
+		<text>Visibilidad de la armadura pesada</text>
+	</string>
+	<string id="ui_mcm_stealth_armor_heavy_desc">
+		<text>Cuántas veces más rápido te detectan de cerca con armadura pesada. El efecto disminuye con la distancia. 1 = sin penalización. \n \n Por defecto: 2,5</text>
 	</string>
 
 	<string id="ui_mcm_stealth_weight">
@@ -96,11 +125,11 @@
 		<text>Posición vertical del panel de sigilo (borde superior, de 0 a 768). \n \n Por defecto: 650</text>
 	</string>
 
-	<string id="ui_mcm_stealth_nvg_val">
+	<string id="ui_mcm_stealth_nvg_sight">
 		<text>Visibilidad nocturna</text>
 	</string>
-	<string id="ui_mcm_stealth_nvg_val_desc">
-		<text>Visión nocturna de los NPC con visor nocturno (stalkers de rango alto, marcados de noche con un punto visible). 1 = ven igual que los NPC sin visor; cuanto más alto, mejor te ven en la oscuridad. Los valores por debajo de 1 cuentan como 1; "0" desactiva el sistema. \n \n Por defecto: 1,0</text>
+	<string id="ui_mcm_stealth_nvg_sight_desc">
+		<text>Visión nocturna de los NPC con visor nocturno (stalkers de rango alto, marcados de noche con un punto visible). 1 = ven igual que los NPC sin visor; cuanto más alto, mejor te ven en la oscuridad. Los valores por debajo de 1 cuentan como 1; "0" desactiva el sistema. \n \n Por defecto: 1,3</text>
 	</string>
 
 	<string id="ui_mcm_stealth_npc_flash">

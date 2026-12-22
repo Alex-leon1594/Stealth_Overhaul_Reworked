@@ -9,14 +9,14 @@
 
 STEALTH_REWORKED = true  -- Marker checked by stealth_compat.script (this file is Stealth Overhaul Reworked's own)
 
-local jacket_t = {       -- Detection multiplier per outfit "kind"
-	["o_medium"] = 2,     -- Medium armour: 2x
-	["o_sci"] = 2,        -- Science suit: 2x
-	["o_light"] = 1.35,   -- Light armour: 1.35x
-	["o_heavy"] = 4.5,    -- Heavy armour: 4.5x (loud/bulky)
+local jacket_t = {       -- MCM option with the detection multiplier of each outfit "kind"
+	["o_medium"] = "armor_medium",
+	["o_sci"] = "armor_medium",
+	["o_light"] = "armor_light",
+	["o_heavy"] = "armor_heavy",
 }
 
-local jacketmult = 1              -- Current outfit kind multiplier (from jacket_t)
+local jacket_opt = nil            -- MCM option of the worn outfit (from jacket_t; nil = no multiplier)
 local summ = 0                    -- Accumulated debug detection value (debugx only)
 local dbg_spotted_tip = false     -- Debug "Spotted" tip already shown for the current sighting (debugx only)
 local renderer = get_console_cmd(0,"renderer")  -- Read the active renderer from the console
@@ -45,14 +45,19 @@ alarm_boost = {}  -- Global: per-NPC alarm deadline (ms) set by noise/monster al
 -- performance-critical get_visible_value() hook.
 local cfg = {
 	memory = 1,
-	luminocity = 1,
-	distance = 1,
-	velocity = 1,
+	notice_time_free = 1,
+	notice_time_alert = 1,
+	notice_time_mutant = 1,
+	movement = 1,
+	night_light = 3.5,
+	armor_light = 1.35,
+	armor_medium = 1.5,
+	armor_heavy = 2.5,
 	weight = 1,
 	crouch = 0.4,
 	low_crouch = 0.25,
 	michiko_patch = false,
-	nvg_val = 1,
+	nvg_sight = 1.3,
 	npc_flash = false,
 	scent = true,
 	adaptation = true,
@@ -70,14 +75,19 @@ local cfg = {
 function update_mcm_cache()
 	if not (stealth_mcm and stealth_mcm.get_config) then return end
 	cfg.memory = stealth_mcm.get_config("memory") or 1
-	cfg.luminocity = stealth_mcm.get_config("luminocity") or 1
-	cfg.distance = stealth_mcm.get_config("distance") or 1
-	cfg.velocity = stealth_mcm.get_config("velocity") or 1
+	cfg.notice_time_free = stealth_mcm.get_config("notice_time_free")
+	cfg.notice_time_alert = stealth_mcm.get_config("notice_time_alert")
+	cfg.notice_time_mutant = stealth_mcm.get_config("notice_time_mutant")
+	cfg.movement = stealth_mcm.get_config("movement")
+	cfg.night_light = stealth_mcm.get_config("night_light")
+	cfg.armor_light = stealth_mcm.get_config("armor_light")
+	cfg.armor_medium = stealth_mcm.get_config("armor_medium")
+	cfg.armor_heavy = stealth_mcm.get_config("armor_heavy")
 	cfg.weight = stealth_mcm.get_config("weight") or 1
 	cfg.crouch = stealth_mcm.get_config("crouch") or 0.4
 	cfg.low_crouch = stealth_mcm.get_config("low_crouch") or 0.25
 	cfg.michiko_patch = stealth_mcm.get_config("michiko_patch")
-	cfg.nvg_val = stealth_mcm.get_config("nvg_val") or 1
+	cfg.nvg_sight = stealth_mcm.get_config("nvg_sight")
 	cfg.npc_flash = stealth_mcm.get_config("npc_flash")
 	cfg.scent = stealth_mcm.get_config("scent")
 	cfg.adaptation = stealth_mcm.get_config("adaptation")
@@ -332,6 +342,13 @@ local function rank_mult(npc, npc_id, tg)
 	return m, name
 end
 
+-- Base time to notice the PLAYER, on top of the engine's visibility_threshold (balance by Expand).
+-- Kept here instead of raising the threshold: that would also slow down how NPCs spot mutants
+-- and each other.
+local NOTICE_BASE_FREE = 3.8      -- Unaware stalkers
+local NOTICE_BASE_ALERT = 1.5     -- Alerted stalkers (engine section vision_danger)
+local NIGHT_LIGHT = 3.5           -- Night curve multiplier between NPCs (the MCM option is about the player)
+
 local function evaluate_visible(npc,who,time_delta,time_quant,luminocity,velocity_factor,velocity,distance,object_distance,always_visible_distance)
 	-- MAIN ENGINE HOOK: called by the engine during its visibility check for every
 	-- (npc, who) pair. The returned value is ADDED to the npc's visibility;
@@ -359,10 +376,10 @@ local function evaluate_visible(npc,who,time_delta,time_quant,luminocity,velocit
 	local lumin_r2 = (who_lum + who_lum^0.5 + lights_lum()) / 2.35  -- Combined light: object + sqrt + global sun/hemisphere
 
 	-- night vision: only NPCs that actually own NVG (rank-gated, stealth_nvg) get the boost
-	local npc_nvg_on = cfg.npc_nvg and (cfg.nvg_val or 1) > 0  -- NVG system enabled in MCM (strength 0 = off)
+	local npc_nvg_on = cfg.npc_nvg and cfg.nvg_sight > 0  -- NVG system enabled in MCM (strength 0 = off)
 	local npc_has_nvg = npc_nvg_on and stealth_nvg and stealth_nvg.has_nvg and stealth_nvg.has_nvg(npc) or false  -- This NPC owns NVGs?
-	local nvg_val = npc_has_nvg and math.max(1, cfg.nvg_val or 1) or 1  -- Their NVG sight multiplier: never worse than without NVG (fix by Expand)
-	local lumin_r2_night = clamp((lumin_r2 * 3.5)^1.6, 0.01, 0.99) * nvg_val  -- Night light curve, scaled by NVG
+	local nvg_val = npc_has_nvg and math.max(1, cfg.nvg_sight) or 1  -- Their NVG sight multiplier: never worse than without NVG (fix by Expand)
+	local lumin_r2_night = clamp((lumin_r2 * (who_is_actor and cfg.night_light or NIGHT_LIGHT))^1.6, 0.01, 0.99) * nvg_val  -- Night light curve (MCM brightness), scaled by NVG
 	local lumin_r2_night_michiko = clamp(((lumin_r2 * 7)^3), 0.01, 0.99)  -- Michiko variant: even steeper/brighter
 	lumin_r2_night = michiko_patch and lumin_r2_night_michiko or lumin_r2_night  -- Pick the active curve
 
@@ -584,13 +601,26 @@ local function evaluate_visible(npc,who,time_delta,time_quant,luminocity,velocit
 	
 --============== total =============================
 	local shot_mult = (who_is_actor and pewpewmult or 0) + (muzzle_t[wid] or 0)  -- The player's own shot / the seen NPC's muzzle flash
-	local eq_dist = math.max(0, ((distance - object_distance / 1.15) / distance) * (cfg.distance or 1))  -- Distance factor (close = high), MCM scaled
+	local eq_dist = math.max(0, ((distance - object_distance / 1.15) / distance))  -- Distance factor (close = high)
 	local lum_dist = math.max(0, (distance - object_distance / 1.35) / distance)  -- Pure light-distance falloff
-	local Velocity = (1 + velocity_factor * velocity) * (cfg.velocity or 1)  -- Movement visibility, MCM scaled
-	local wnj = who_is_actor and wei * jacketmult * obj_dist_w * (cfg.weight or 1) or 1  -- Combined weight/outfit factor (player only)
+	local Velocity = 1 + velocity_factor * velocity * (who_is_actor and cfg.movement or 1)  -- Movement visibility, MCM scaled for the player; standing still = 1
+	local jacket_mult = jacket_opt and cfg[jacket_opt] or 1  -- Worn armour (MCM)
+	local wnj = who_is_actor and wei * jacket_mult * obj_dist_w * (cfg.weight or 1) or 1  -- Combined weight/outfit factor (player only)
 	local weight = wnj > 1 and wnj or 1               -- Minimum 1 (no weight penalty for light loads)
-	local Luminocity = (40 * luminocity * lum_dist + shot_mult) * (cfg.luminocity or 1)  -- Final light + gunshot term, MCM scaled
-	local step_incr = math.max(0, Luminocity * Velocity * eq_dist * weight * crouch * danger_mult * camo_x * scheme_mult * comm_mult * nervous_squad_mult * adapt * glare * npc_nvg_mult * alarm * prox_boost * sight_mult * exp_mult * fog + memory_factor + actor_marked)  -- FINAL visibility increment for this engine call
+	local Luminocity = (40 * luminocity * lum_dist + shot_mult)  -- Final light + gunshot term
+	-- MCM: how long this observer needs to notice the player. "Alerted" is the state in which the engine
+	-- uses the vision_danger section. NPC and mutant fights are not affected.
+	local notice_time = 1
+	if who_is_actor and is_stalker then
+		if npc:mental_state() == anim.danger then
+			notice_time = NOTICE_BASE_ALERT * cfg.notice_time_alert
+		else
+			notice_time = NOTICE_BASE_FREE * cfg.notice_time_free
+		end
+	elseif who_is_actor and is_mutant then
+		notice_time = cfg.notice_time_mutant
+	end
+	local step_incr = math.max(0, Luminocity * Velocity * eq_dist * weight * crouch * danger_mult * camo_x * scheme_mult * comm_mult * nervous_squad_mult * adapt * glare * npc_nvg_mult * alarm * prox_boost * sight_mult * exp_mult * fog / notice_time + memory_factor + actor_marked)  -- FINAL visibility increment for this engine call
 	local rate = rate_factor(time_delta)  -- Same detection speed per second at any update rate
 	step_incr = step_incr * rate
 --===============================================
@@ -651,12 +681,12 @@ local function evaluate_visible(npc,who,time_delta,time_quant,luminocity,velocit
 			stealth_log.sample("spot_dist_m", object_distance)
 			stealth_log.sample("spot_time_s", started and (tg - started) / 1000 or 0)
 			stealth_log.log(string.format(
-				"Player spotted by %s (ID %d, %s, %s) at %.1f m after %s | light %.2f, velocity %.2f, dist %.2f, weight %.2f, crouch %.2f, camo %.2f, scheme %.2f, faction %.2f, rank %s %.2f, fog %.2f, alarm %.1f, prox %.2f, sight %s, memory %.1f, marked %s, rate %.2f | step %.2f/threshold %.0f",
+				"Player spotted by %s (ID %d, %s, %s) at %.1f m after %s | light %.2f, velocity %.2f, dist %.2f, weight %.2f, crouch %.2f, camo %.2f, scheme %.2f, faction %.2f, rank %s %.2f, fog %.2f, alarm %.1f, prox %.2f, sight %s, memory %.1f, marked %s, rate %.2f, time to notice x%.2f | step %.2f/threshold %.0f",
 				npc:character_name() or npc:name(), nid, character_community(npc) or "unknown",
 				(ranks and ranks.get_obj_rank_name and ranks.get_obj_rank_name(npc)) or "unknown", object_distance,
 				(started and started < tg) and string.format("%.1f s of rising meter", (tg - started) / 1000) or "no build-up (instant)",
 				Luminocity, Velocity, eq_dist, weight, crouch, camo_x, scheme_mult, comm_mult, exp_name or "?", exp_mult, fog, alarm, prox_boost,
-				sight_kind and string.format("%s %.2f", sight_kind, sight_mult) or "in range", memory_factor, actor_marked > 0 and "yes (hit unseen)" or "no", rate, step_incr, thr), "VISION")
+				sight_kind and string.format("%s %.2f", sight_kind, sight_mult) or "in range", memory_factor, actor_marked > 0 and "yes (hit unseen)" or "no", rate, notice_time, step_incr, thr), "VISION")
 			det_start[nid] = nil
 		end
 	end
@@ -696,7 +726,8 @@ local function evaluate_visible(npc,who,time_delta,time_quant,luminocity,velocit
 			printf("6.c) camo ------------- %s", camo_x)
 			printf("6.d) ai scheme --------- %s", scheme_mult)
 			printf("6.e) get_camo_k ------ %s", get_camo_k)
-			printf("6.f) jacketmult --------- %s", jacketmult)
+			printf("6.f) jacketmult --------- %s", jacket_mult)
+			printf("6.g) time to notice ---- %s", notice_time)
 			printf("7. memory ------------- %s", memory_factor)
 			printf("8. Step incr --- %s", step_incr)
 			printf("9. time_delta/time_quant --- %s / %s (rate factor %s, reference interval %s s)", time_delta, time_quant, rate, RATE_REF_DT)
@@ -927,7 +958,7 @@ function slot_in_out(obj)
 	local kind = outfit and ini_sys:r_string_ex(outfit:section(),"kind")  -- Its "kind" (o_light/o_medium/...)
 	local get_camo_get_line = outfit and ini_sys:line_exist(outfit:section(), "npc_blindness_koeff")  -- Does it define a camo coefficient?
 	local outfit_camo = get_camo_get_line and ini_sys:r_float(outfit:section(), "npc_blindness_koeff") or 0  -- Its camo value (0 if absent)
-	jacketmult = kind and jacket_t[kind] or 1           -- Map the outfit kind to its detection multiplier
+	jacket_opt = kind and jacket_t[kind]                -- Map the outfit kind to its MCM multiplier
 
 	local backpack = db.actor:item_in_slot(13)          -- Backpack slot item
 	if backpack and (backpack:section() == "ghillie_outfit") then  -- Wearing a ghillie suit

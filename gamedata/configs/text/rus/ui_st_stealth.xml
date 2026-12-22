@@ -15,32 +15,64 @@
 		<text>Память</text>
 	</string>
 	<string id="ui_mcm_stealth_memory_desc">
-		<text>Множитель памяти. (Если NPC уже заметил цель, он получает бонус к дальности/четкости обнаружения этой цели. Бонус со временем уменьшается; при значении по умолчанию 1.0 NPC теряет этот бонус в отношении цели примерно за 100 секунд реального времени) \n
+		<text>Множитель памяти. (Если NPC уже заметил цель, он получает бонус к дальности/четкости обнаружения этой цели. Бонус со временем уменьшается; при значении по умолчанию 1.0 бонус силён в первые секунды и практически исчезает через 15-20 секунд реального времени) \n
 		\n По умолчанию: 1.0</text>
 	</string>
 
-	<string id="ui_mcm_stealth_luminocity">
-		<text>Освещенность</text>
+	<string id="ui_mcm_stealth_notice_time_free">
+		<text>Время обнаружения: спокойные сталкеры</text>
 	</string>
-	<string id="ui_mcm_stealth_luminocity_desc">
-		<text>Множитель освещенности. (Уровень света, падающего на объект) \n
-		\n По умолчанию: 1.0</text>
-	</string>
-
-	<string id="ui_mcm_stealth_distance">
-		<text>Дистанция</text>
-	</string>
-	<string id="ui_mcm_stealth_distance_desc">
-		<text>Множитель дистанции. (Расстояние между объектами, дальность обнаружения и угол обзора) \n
-		\n По умолчанию: 1.0</text>
+	<string id="ui_mcm_stealth_notice_time_free_desc">
+		<text>Сколько времени нужно ничего не подозревающим сталкерам, чтобы вас заметить. 2 = вдвое дольше, 0.5 = вдвое быстрее. \n \n По умолчанию: 1.0</text>
 	</string>
 
-	<string id="ui_mcm_stealth_velocity">
-		<text>Скорость</text>
+	<string id="ui_mcm_stealth_notice_time_alert">
+		<text>Время обнаружения: встревоженные сталкеры</text>
 	</string>
-	<string id="ui_mcm_stealth_velocity_desc">
-		<text>Множитель скорости. (Скорость перемещения объекта) \n
-		\n По умолчанию: 1.0</text>
+	<string id="ui_mcm_stealth_notice_time_alert_desc">
+		<text>Сколько времени нужно сталкерам, которые уже в опасности или в бою, чтобы вас заметить. При одинаковом значении они всегда быстрее спокойных. 2 = вдвое дольше, 0.5 = вдвое быстрее. \n \n По умолчанию: 1.0</text>
+	</string>
+
+	<string id="ui_mcm_stealth_notice_time_mutant">
+		<text>Время обнаружения: мутанты</text>
+	</string>
+	<string id="ui_mcm_stealth_notice_time_mutant_desc">
+		<text>Сколько времени нужно мутантам, чтобы вас увидеть. 2 = вдвое дольше, 0.5 = вдвое быстрее. \n \n По умолчанию: 1.0</text>
+	</string>
+
+	<string id="ui_mcm_stealth_movement">
+		<text>Движение</text>
+	</string>
+	<string id="ui_mcm_stealth_movement_desc">
+		<text>Насколько сильно вас выдаёт скорость. Выше = двигаться опаснее, 0 = движение не влияет. Когда вы стоите, эффекта нет. \n \n По умолчанию: 1.0</text>
+	</string>
+
+	<string id="ui_mcm_stealth_night_light">
+		<text>Яркость ночи для NPC</text>
+	</string>
+	<string id="ui_mcm_stealth_night_light_desc">
+		<text>Насколько хорошо NPC и мутанты видят вас ночью (с 21:00 до 4:00). Ниже = ночь для них темнее, вас труднее заметить. Картинку на экране не меняет. Не действует, если включён патч для погоды Michiko. \n \n По умолчанию: 3.5</text>
+	</string>
+
+	<string id="ui_mcm_stealth_armor_light">
+		<text>Заметность лёгкой брони</text>
+	</string>
+	<string id="ui_mcm_stealth_armor_light_desc">
+		<text>Во сколько раз быстрее вас замечают вблизи в лёгкой броне. С расстоянием эффект слабеет. 1 = без штрафа. \n \n По умолчанию: 1.35</text>
+	</string>
+
+	<string id="ui_mcm_stealth_armor_medium">
+		<text>Заметность средней брони</text>
+	</string>
+	<string id="ui_mcm_stealth_armor_medium_desc">
+		<text>Во сколько раз быстрее вас замечают вблизи в средней броне или научном костюме. С расстоянием эффект слабеет. 1 = без штрафа. \n \n По умолчанию: 1.5</text>
+	</string>
+
+	<string id="ui_mcm_stealth_armor_heavy">
+		<text>Заметность тяжёлой брони</text>
+	</string>
+	<string id="ui_mcm_stealth_armor_heavy_desc">
+		<text>Во сколько раз быстрее вас замечают вблизи в тяжёлой броне. С расстоянием эффект слабеет. 1 = без штрафа. \n \n По умолчанию: 2.5</text>
 	</string>
 
 	<string id="ui_mcm_stealth_weight">
@@ -88,11 +120,11 @@
 		<text>Вертикальная позиция панели скрытности (верхний край, от 0 до 768). \n \n По умолчанию: 650</text>
 	</string>
 
-	<string id="ui_mcm_stealth_nvg_val">
+	<string id="ui_mcm_stealth_nvg_sight">
 		<text>Видимость ночью</text>
 	</string>
-	<string id="ui_mcm_stealth_nvg_val_desc">
-		<text>Ночное зрение NPC, использующих ПНВ (сталкеры высоких рангов, отмеченные ночью видимой точкой). 1 = видят так же, как NPC без ПНВ; чем выше значение, тем лучше они видят вас в темноте. Значения ниже 1 считаются за 1, «0» отключает систему ПНВ. \n \n По умолчанию: 1.0</text>
+	<string id="ui_mcm_stealth_nvg_sight_desc">
+		<text>Ночное зрение NPC, использующих ПНВ (сталкеры высоких рангов, отмеченные ночью видимой точкой). 1 = видят так же, как NPC без ПНВ; чем выше значение, тем лучше они видят вас в темноте. Значения ниже 1 считаются за 1, «0» отключает систему ПНВ. \n \n По умолчанию: 1.3</text>
 	</string>
 	<string id="ui_mcm_stealth_npc_flash">
 		<text>NPC flashlight vision</text>

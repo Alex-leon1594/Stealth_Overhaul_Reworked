@@ -7,9 +7,14 @@ STEALTH_REWORKED = true  -- Marker checked by stealth_compat.script (this file i
 
 local defaults = {          -- Fallback values used when MCM is not installed
 	["memory"] = 1,         -- How fast NPCs forget the actor after losing sight
-	["luminocity"] = 1,     -- Overall effect of light/darkness on detection
-	["distance"] = 1,       -- Effect of distance on detection
-	["velocity"] = 1,       -- Effect of movement speed on detection
+	["notice_time_free"] = 1,    -- Unaware stalkers: time they need to notice the player (2 = twice as long)
+	["notice_time_alert"] = 1,   -- Alerted stalkers: same
+	["notice_time_mutant"] = 1,  -- Mutants: same
+	["movement"] = 1,       -- Effect of the player's speed on detection (0 = as if standing still)
+	["night_light"] = 3.5,  -- Night brightness for NPCs and mutants looking at the player (higher = they see better)
+	["armor_light"] = 1.35, -- Detection multiplier: light armour
+	["armor_medium"] = 1.5, -- Detection multiplier: medium armour and science suits
+	["armor_heavy"] = 2.5,  -- Detection multiplier: heavy armour
 	["weight"] = 1,         -- Effect of carried weight on detection
 	["crouch"] = 0.4,       -- Detection multiplier while crouched
 	["low_crouch"] = 0.25,  -- Detection multiplier while crouched + moving slowly
@@ -33,7 +38,7 @@ local defaults = {          -- Fallback values used when MCM is not installed
 	["logging"] = false,    -- Write the dedicated log file (logs/stealth_overhaul.log)
 	["log_stats"] = false,  -- Periodic STATS telemetry block in the log (FPS, vision hook, detection, events)
 	["log_stats_interval"] = 60,  -- Seconds between two STATS blocks
-	["nvg_val"] = 1,        -- Night-vision multiplier for NPCs that own NVGs (below 1 counts as 1, 0 = NVG system off)
+	["nvg_sight"] = 1.3,        -- Night-vision multiplier for NPCs that own NVGs (below 1 counts as 1, 0 = NVG system off)
 	["npc_flash"] = false,  -- Cross-NPC flashlight vision boost (may impact FPS on dense maps)
 	["noise"] = true,       -- Enable the footstep noise system
 	["noise_bar"] = true,   -- Show the HUD noise bar under the icon
@@ -102,9 +107,14 @@ function on_mcm_load()
 	op = { id= "stealth",sh=true ,gr={                  -- Section id, shown, group list
 			{ id= "title",type= "slide",link= "ui_options_slider_player",text="ui_mcm_stealth_title",size= {512,50},spacing= 20 },  -- Title banner
 			{id = "memory", type = "track", val = 2, min=0.1,max=3,step=0.1, def = 1},           -- Slider: memory strength
-			{id = "luminocity", type = "track", val = 2, min=0.1,max=3,step=0.1, def = 1},       -- Slider: luminosity effect
-			{id = "distance", type = "track", val = 2, min=0.1,max=3,step=0.1, def = 1},         -- Slider: distance effect
-			{id = "velocity", type = "track", val = 2, min=0.1,max=3,step=0.1, def = 1},         -- Slider: movement speed effect
+			{id = "notice_time_free", type = "track", val = 2, min=0.25,max=4,step=0.05, def = defaults.notice_time_free},  -- Slider: time to notice, unaware stalkers
+			{id = "notice_time_alert", type = "track", val = 2, min=0.25,max=4,step=0.05, def = defaults.notice_time_alert},  -- Slider: time to notice, alerted stalkers
+			{id = "notice_time_mutant", type = "track", val = 2, min=0.25,max=4,step=0.05, def = defaults.notice_time_mutant},  -- Slider: time to notice, mutants
+			{id = "movement", type = "track", val = 2, min=0,max=3,step=0.1, def = defaults.movement},  -- Slider: movement effect (0 = off)
+			{id = "night_light", type = "track", val = 2, min=1,max=4,step=0.05, def = defaults.night_light},  -- Slider: night brightness for NPCs
+			{id = "armor_light", type = "track", val = 2, min=1,max=5,step=0.05, def = defaults.armor_light},  -- Slider: light armour
+			{id = "armor_medium", type = "track", val = 2, min=1,max=5,step=0.05, def = defaults.armor_medium},  -- Slider: medium armour, science suits
+			{id = "armor_heavy", type = "track", val = 2, min=1,max=5,step=0.05, def = defaults.armor_heavy},  -- Slider: heavy armour
 			{id = "weight", type = "track", val = 2, min=0.1,max=3,step=0.1, def = 1},           -- Slider: weight effect
 			{id = "crouch", type = "track", val = 2, min=0.05,max=1,step=0.05, def = 0.4},       -- Slider: crouch multiplier
 			{id = "low_crouch", type = "track", val = 2, min=0.05,max=1,step=0.05, def = 0.25},  -- Slider: crouch + slow movement
@@ -123,7 +133,7 @@ function on_mcm_load()
 			{id = "hud_autohide", type = "check", val = 1, def = false},                         -- Checkbox: fade the panel when calm
 			{id = "icon_x", type = "input", val = 2, min = 0, max = 1000, def = 840},           -- Number input: icon X
 			{id = "icon_y", type = "input", val = 2, min = 0, max = 1000, def = 650},           -- Number input: icon Y
-			{id = "nvg_val", type = "track", val = 2, min=0,max=3,step=0.05, def = 1},          -- Slider: NPC NVG strength
+			{id = "nvg_sight", type = "track", val = 2, min=0,max=3,step=0.05, def = defaults.nvg_sight},          -- Slider: NPC NVG strength
 			{id = "npc_flash", type = "check", val = 1, def = false},                           -- Checkbox: NPC cross-flashlight vision boost
 			{id= "divider_a", type = "line" },                                                  -- Visual separator
 			{id = "michiko_patch", type = "check", val = 1, def = false},                       -- Checkbox: harsher night curve

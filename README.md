@@ -1,4 +1,4 @@
-# Stealth_Overhaul_Reworked_v5.43
+# Stealth_Overhaul_Reworked_v5.43.1
 
 Complete stealth overhaul for **STALKER Anomaly** (GAMMA-compatible).
 Based on the classic addon **«Stealth 2.0.1»** (by xcvb), extended with a full package of new stealth mechanics: view range and fog, footstep noise, a new stealth HUD, silent takedowns and a redesigned detection formula.
@@ -46,7 +46,7 @@ Based on the classic addon **«Stealth 2.0.1»** (by xcvb), extended with a full
   - Correct proportions on 4:3, 16:9 and 21:9 (sizes are aspect-corrected at runtime).
 - **NPC NVG system** (`stealth_nvg.script`, ported from *Stealth 2.31*)
   - Higher-rank stalkers may own NVGs (experienced/professional 20%, veteran/expert 50%, master 85%, legend 100%) — at night they show a **visible red dot** at the eye and **turn off their headlamp**.
-  - NPCs that own NVGs see better at night (`nvg_val` multiplier; values below 1 count as 1, so they never see worse than NPCs without NVGs); toggle with `npc_nvg`, disable entirely with `nvg_val = 0`.
+  - NPCs that own NVGs see better at night (`nvg_sight` multiplier; values below 1 count as 1, so they never see worse than NPCs without NVGs); toggle with `npc_nvg`, disable entirely with `nvg_sight = 0`.
 - **Night vision & light interactions**
   - NPC night adaptation: in dark zones, NPCs coming from bright areas take a moment to adjust (×0.6 detection).
   - Your own flashlight pointed at the face of an NPC within 25 m blinds them (×0.55) and marks them as suspicious.
@@ -97,9 +97,14 @@ Based on the classic addon **«Stealth 2.0.1»** (by xcvb), extended with a full
 | Option | Default | Description |
 |---|---|---|
 | `memory` | 1.0 | How fast NPCs forget you after losing sight |
-| `luminocity` | 1.0 | Overall effect of light/darkness on detection |
-| `distance` | 1.0 | Effect of distance on detection |
-| `velocity` | 1.0 | Effect of movement speed on detection |
+| `notice_time_free` | 1.0 | Time unaware stalkers need to notice you (0.25–4; 2 = twice as long) |
+| `notice_time_alert` | 1.0 | Time alerted stalkers need to notice you (0.25–4). At the same value they are always faster than unaware ones |
+| `notice_time_mutant` | 1.0 | Time mutants need to notice you by sight (0.25–4) |
+| `movement` | 1.0 | How much your speed gives you away (0–3; 0 = moving makes no difference) |
+| `night_light` | 3.5 | How well NPCs and mutants see you at night (1–4; lower = darker nights for them). No effect with `michiko_patch` |
+| `armor_light` | 1.35 | Detection multiplier in light armour, up close (1–5; 1 = no penalty) |
+| `armor_medium` | 1.5 | Same, medium armour and science suits |
+| `armor_heavy` | 2.5 | Same, heavy armour |
 | `weight` | 1.0 | Effect of carried weight on detection |
 | `crouch` | 0.4 | Detection multiplier while crouched |
 | `low_crouch` | 0.25 | Detection multiplier while crouched + slow movement |
@@ -118,7 +123,7 @@ Based on the classic addon **«Stealth 2.0.1»** (by xcvb), extended with a full
 | `hud_autohide` | OFF | Fade the panel out while you are hidden and no hostile is within 60 m |
 | `icon_x` | 840 | Panel X position (left edge, 0–1000) |
 | `icon_y` | 650 | Panel Y position (top edge, 0–768) |
-| `nvg_val` | 1.0 | Night-vision multiplier for NPCs that own NVGs (0–3; below 1 counts as 1, 0 disables the NVG system) |
+| `nvg_sight` | 1.3 | Night-vision multiplier for NPCs that own NVGs (0–3; below 1 counts as 1, 0 disables the NVG system) |
 | `npc_flash` | OFF | NPCs that see another NPC's active flashlight from afar get a brief vision boost. Adds immersion; off by default due to potential FPS impact on dense maps |
 | `michiko_patch` | OFF | Alternative (harsher) night-time luminosity curve |
 | `debugx` | OFF | Debug printing for the target NPC under your crosshair |
@@ -258,11 +263,34 @@ The log and the STATS block are off by default. When reporting a problem, turn o
 
 ## Balance tuning tips
 
-- **Too hard to sneak?** Lower `noise_scale`, disable `npc_nvg` / `adaptation` / `community`, or raise `crouch` values in MCM.
-- **Too easy?** Set `noise_scale` to 1.5–2 and lower `crouch` to 0.3/0.15.
+- **Too hard to sneak?** Raise the "Time to notice" options, lower `night_light`, `noise_scale` or the `crouch` values, or disable `npc_nvg` / `community` in MCM.
+- **Too easy?** Lower the "Time to notice" options, set `noise_scale` to 1.5–2 or raise the `crouch` values.
 - Outfit noise stats are read from the `noise_k` line in the outfit section (add it to any outfit to make it quieter/louder).
 
 ## Changelog
+
+### 2026-12-22 — v5.43.1: Patch Notes
+
+This update rebalances how quickly enemies notice you, giving you time to react before you are detected, and replaces three overlapping settings with clearer ones.
+
+#### Gameplay
+- Increased the time unaware stalkers need to notice you by 3.8 times.
+- Increased the time alerted stalkers need to notice you by 1.5 times. They remain considerably faster than unaware stalkers.
+- Reduced the time alerted stalkers keep seeing their target after losing line of sight from 1.5 to 0.5 seconds.
+- Reduced the visibility penalty of medium armour and science suits from 2x to 1.5x, and of heavy armour from 4.5x to 2.5x.
+- Improved the sight of NPCs with night vision devices: their night multiplier is now 1.3 instead of 1.
+
+#### Settings
+- Added "Time to notice" settings for unaware stalkers, alerted stalkers and mutants.
+- Added the "Movement" setting, which controls how much your speed gives you away.
+- Added the "Night brightness for NPCs" setting, which controls how well NPCs and mutants see you at night. The default keeps the previous balance.
+- Added visibility settings for light, medium and heavy armour.
+- Removed the "Luminosity", "Distance" and "Velocity" settings, which all had the same effect. Values saved for them no longer apply.
+- Changed "Night visibility" to start at its new default. Adjust it again if you had customized it.
+- Corrected the description of the "Memory" setting: the bonus is practically gone after 15–20 seconds, not 100.
+
+#### Credits
+- Special thanks to Expand for designing the new detection balance and settings.
 
 ### 2026-12-22 — v5.43: Patch Notes
 
@@ -680,7 +708,7 @@ Internal quality pass — no gameplay changes, no save compatibility breaks.
 
 - **xcvb** — original Stealth 2.0.1 addon
 - **xcvb** — blood pool and bloody footprint textures from *Blood pools with trails and steps* (<https://www.moddb.com/mods/stalker-anomaly/addons/blood-pools-with-trails-and-steps>)
-- **Expand** — v5.41 fixes: blood scent distance, noise alerts, HUD with revival mods, NPC night vision; v5.43: HUD display rules, mutant sound limits, monster alarm
+- **Expand** — v5.41 fixes: blood scent distance, noise alerts, HUD with revival mods, NPC night vision; v5.43: HUD display rules, mutant sound limits, monster alarm; v5.43.1: detection balance and settings
 - **Alundaio** — NPC muzzle flash, terrain camo and campfire lighting ported from *NPC's can't see through foliage 1.8.2 DLTX*
 - Addon page: <https://www.moddb.com/mods/stalker-anomaly/addons/stealth1>
 

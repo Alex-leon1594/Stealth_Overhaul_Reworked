@@ -43,7 +43,7 @@ function actor_on_update()
 	if not allow_upd or (tg - last_update < 200) then return end -- Throttle to 5 times per second
 	last_update = tg
 
-	local nvg_mcm_val = stealth_mcm.get_config("nvg_val")
+	local nvg_mcm_val = stealth_mcm.get_config("nvg_sight")
 	local hrs = level.get_time_hours() + level.get_time_minutes() / 60
 	local is_night = (hrs > 21 or hrs < 5)
 
@@ -164,7 +164,7 @@ if sr_light and sr_light.check_light then
 		local hrs = level.get_time_hours() + level.get_time_minutes() / 60
 		local is_night = (hrs > 21 or hrs < 5)
 
-		if not (stealth_mcm.get_config("nvg_val") > 0 and has_nvg(npc) and is_night) then -- MCM check here is fine as it's not per-frame
+		if not (stealth_mcm.get_config("nvg_sight") > 0 and has_nvg(npc) and is_night) then -- MCM check here is fine as it's not per-frame
 			return scuffed_sr_light_patch(npc)
 		end
 
