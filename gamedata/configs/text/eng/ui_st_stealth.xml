@@ -226,7 +226,7 @@
 		<text>Flashlight glare</text>
 	</string>
 	<string id="ui_mcm_stealth_glare_desc">
-		<text>Pointing your flashlight directly at an NPC's face dazzles them (they see you worse), but the light gives away your position.</text>
+		<text>Pointing your flashlight directly at the face of an NPC within 25 m dazzles them (they see you worse), but the light gives away your position: they become suspicious.</text>
 	</string>
 
 	<string id="ui_mcm_stealth_adaptation">

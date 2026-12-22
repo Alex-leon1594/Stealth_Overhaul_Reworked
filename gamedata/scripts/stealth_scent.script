@@ -97,6 +97,7 @@ local species_cache = {}
 local last_record, last_scan, next_warn = 0, 0, 0
 local excluded_cls, rat_cls = nil, nil
 local pending_load = nil
+local last_drop = nil   -- Where the last trail point was dropped (kept after it expires)
 
 local function cfg(key)
 	return stealth_mcm and stealth_mcm.get_config(key)
@@ -240,7 +241,10 @@ function record(now)
 	end
 	local last = trail[#trail]
 	if last and not new_segment and last.pos:distance_to(pos) < POINT_STEP then
-		-- Standing still: the blood pools, the scent there gets fresher and stronger
+		-- Standing still: the blood pools, the scent there gets fresher and stronger.
+		-- Only real bleeding pools: bloody boots alone would keep an old (even bandaged) point
+		-- fresh for as long as the actor stands on it.
+		if bleed <= BLEED_MIN then return end
 		last.t = now
 		if s > last.s then last.s = math.min(s, 1) end
 		last.dressed = nil
@@ -248,6 +252,9 @@ function record(now)
 			pcall(stealth_blood.on_pool, last, bleed, now)
 		end
 		return
+	end
+	if bleed <= BLEED_MIN and not last and not new_segment and last_drop and last_drop:distance_to(pos) < POINT_STEP then
+		return   -- Bloody boots only drop a scent as you walk: not again on the spot of an expired point
 	end
 	if new_segment then
 		seg = seg + 1
@@ -260,6 +267,7 @@ function record(now)
 	end
 	serial = serial + 1
 	trail[#trail + 1] = {n = serial, pos = p, lvid = lvid, t = now, s = math.min(s, 1), seg = seg}
+	last_drop = vector():set(pos)
 	if #trail > MAX_POINTS then table.remove(trail, 1) end
 end
 
@@ -719,7 +727,11 @@ end
 
 ------------------------------------------------------------------ save / load
 local function save_state(m_data)
-	if not (m_data and level and level.name and #trail > 0) then return end
+	if not m_data then return end
+	-- The game keeps one m_data table across the saves of a session: clear the key first, or a
+	-- save made after the trail expired would carry the previous save's trail over.
+	m_data.stealth_scent = nil
+	if not (level and level.name and #trail > 0) then return end
 	local now = time_global()
 	local pts = {}
 	for i, p in ipairs(trail) do
@@ -749,6 +761,7 @@ local function on_level_start()
 	-- going away (or were never scripted on a new one), so nothing is released here.
 	trail, trackers, cooldown, species_cache = {}, {}, {}, {}
 	seg, new_segment, was_bleeding, actor_in_water = 1, false, false, false
+	last_drop = nil
 end
 
 local function on_first_update()

@@ -28,7 +28,7 @@
 
 STEALTH_REWORKED = true  -- Marker checked by stealth_compat.script (this file is Stealth Overhaul Reworked's own)
 
-MOD_VERSION = "5.41"
+MOD_VERSION = "5.42"
 
 local LOG_NAME      = "stealth_overhaul.log"
 local OLD_LOG_NAME  = "stealth_overhaul.old.log"
@@ -537,6 +537,10 @@ local function on_actor_destroy()
 end
 
 function on_game_start()
+	-- GAMMA Anti-Stutter silences our functions when its script is loaded, before any
+	-- on_game_start: put them back now, so the lines written by the other modules at start
+	-- and on their first update are not lost (the update loop keeps restoring them).
+	stealth_log.restore_api()
 	RegisterScriptCallback("on_option_change", function() cached_until = 0 end)
 	RegisterScriptCallback("actor_on_first_update", on_first_update)
 	RegisterScriptCallback("actor_on_update", on_update)

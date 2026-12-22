@@ -230,6 +230,21 @@ local SIGHT_FADE = 0.15          -- Fraction of view_range over which normal NPC
 local SIGHT_CACHE_MS = 3000      -- Re-check an NPC's weapon/post at most this often
 local sight_cache = {}           -- npc id -> {expiry ms, kind or false}
 
+-- Flashlight glare: the actor's light is pointed straight at the NPC (within GLARE_AIM_DOT),
+-- the NPC is close enough for a torch to dazzle it and it faces the light (it is in its eyes).
+local GLARE_RANGE = 25          -- Metres: beyond this a torch does not dazzle
+local GLARE_AIM_DOT = 0.94      -- The actor aims the light at the NPC (about 20 degrees)
+local GLARE_FACE_DOT = 0.5      -- The NPC faces the actor (within about 60 degrees)
+function glare_hits(ap, ad, np, nd)
+	local dx, dy, dz = np.x - ap.x, np.y - ap.y, np.z - ap.z   -- Actor -> NPC
+	local d = math.sqrt(dx * dx + dy * dy + dz * dz)
+	if d < 0.01 or d > GLARE_RANGE then return false end
+	if (ad.x * dx + ad.y * dy + ad.z * dz) / d <= GLARE_AIM_DOT then return false end
+	local nl = math.sqrt(nd.x * nd.x + nd.y * nd.y + nd.z * nd.z)
+	if nl < 0.001 then return false end
+	return -(nd.x * dx + nd.y * dy + nd.z * dz) / (d * nl) > GLARE_FACE_DOT
+end
+
 local function long_sight_kind(npc, tg)
 	-- "sniper", "scope" or false (cached; the active weapon and scheme change rarely)
 	local id = npc:id()
@@ -482,7 +497,7 @@ local function evaluate_visible(npc,who,time_delta,time_quant,luminocity,velocit
 				local squad_alert_range = cfg.squad_alert_range  -- MCM: squad alert radius (0 = off)
 				local squad_alert_dur = cfg.squad_alert_dur      -- MCM: squad alert duration
 				local squad = get_object_squad(npc)  -- Their squad
-				if squad and squad_alert_range > 0 then
+				if squad and squad_alert_range > 0 and squad_alert_dur > 0 then
 					local r2 = squad_alert_range ^ 2   -- Squared range for distance checks
 					local count = 0
 					for m in squad:squad_members() do  -- Loop over squad members
@@ -533,17 +548,10 @@ local function evaluate_visible(npc,who,time_delta,time_quant,luminocity,velocit
 	local glare = 1                                  -- Backlight-glare multiplier
 	if cfg.glare and who_is_actor and is_stalker then  -- Stalker looking at the actor
 		local actor_light_on = (torch and torch:torch_enabled()) or (flash and (flash:section() == "device_flashlight") and db.actor:active_detector())  -- Actor's light is on
-		if actor_light_on then
-			local dir = vector():set(npc:position()):sub(db.actor:position())  -- Vector NPC -> actor
-			local ml = dir:magnitude()                -- Distance between them
-			if ml > 0.01 then
-				dir:mul(1 / ml)                       -- Normalize the direction
-				if db.actor:direction():dotproduct(dir) > 0.94 then  -- Actor faces the NPC almost exactly (light in their eyes)
-					glare = 0.55                      -- NPC is blinded -> 0.55x detection
-					if stealth_noise and stealth_noise.suspect then
-						stealth_noise.suspect(npc, 3000)  -- Mark the NPC as suspect for 3 s
-					end
-				end
+		if actor_light_on and glare_hits(db.actor:position(), db.actor:direction(), npc:position(), npc:direction()) then
+			glare = 0.55                              -- Light in their eyes -> 0.55x detection
+			if stealth_noise and stealth_noise.suspect then
+				stealth_noise.suspect(npc, 3000)      -- ...but they know someone is there: suspect for 3 s
 			end
 		end
 	end

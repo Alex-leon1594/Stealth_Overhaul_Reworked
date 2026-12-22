@@ -1,4 +1,4 @@
-# Stealth_Overhaul_Reworked_v5.41
+# Stealth_Overhaul_Reworked_v5.42
 
 Complete stealth overhaul for **STALKER Anomaly** (GAMMA-compatible).
 Based on the classic addon **«Stealth 2.0.1»** (by xcvb), extended with a full package of new stealth mechanics: view range and fog, footstep noise, a new stealth HUD, silent takedowns and a redesigned detection formula.
@@ -49,7 +49,7 @@ Based on the classic addon **«Stealth 2.0.1»** (by xcvb), extended with a full
   - NPCs that own NVGs see better at night (`nvg_val` multiplier; values below 1 count as 1, so they never see worse than NPCs without NVGs); toggle with `npc_nvg`, disable entirely with `nvg_val = 0`.
 - **Night vision & light interactions**
   - NPC night adaptation: in dark zones, NPCs coming from bright areas take a moment to adjust (×0.6 detection).
-  - Your own flashlight pointed at an NPC's back massively blinds them (×0.55, marks them as suspicious).
+  - Your own flashlight pointed at the face of an NPC within 25 m blinds them (×0.55) and marks them as suspicious.
 - **Scent system** — mutated animals track you by blood: the more you bleed, the farther they smell you (up to ~60 m).
   - **Blood trail** (`stealth_scent.script`, MCM `scent_trail`): while you bleed you leave a scent trail. A hostile mutant that comes across it follows it toward you, even after you stop bleeding: it runs on a fresh trail, walks on an old one and creeps when it gets close. Each point of the trail keeps its scent for `scent_trail_time` seconds (90 by default), less in the rain. Mutants that other scripts control (story mutants, companions, squads on the move) never follow it, and as soon as a mutant spots you the normal combat AI (and AlifeTactics, if installed) takes over.
     - **Noses by species:** dogs, pseudodogs and bloodsuckers smell the trail from 1.5× further and stay on it up to 3 minutes (1.8× at night); boars, fleshes, cats, chimeras, lurkers and giants 1× for 2 minutes; snorks, zombies, burers, controllers, karliks and fractures only 0.6× for 1 minute. Rats and tushkanos ignore it.
@@ -140,7 +140,7 @@ Based on the classic addon **«Stealth 2.0.1»** (by xcvb), extended with a full
 | `community` | ON | Faction-specific perception |
 | `npc_nvg` | ON | NPCs with active NVGs see better at night |
 | `takedown` | ON | Enable silent knife takedowns |
-| `hide_corpse` | ON | Enable body hiding (crouch, face the body, hold the hide key 3 s) |
+| `hide_corpse` | ON | Enable body hiding (crouch, face the body, hold the hide key 3 s). Turned off, hidden bodies count as normal ones again; turned back on, they are hidden again |
 | `hide_corpse_key` | K | Key to hold to hide a body (0 = unbound, set in MCM) |
 | `squad_weapon_warn` | ON | Every neutral squad member near you tells you to put your weapon away, not only the leader (vanilla). One voice per campfire, whatever their squad; up close they keep aiming at you instead of turning away |
 | `monster_alarm_radius` | 150 m | Radius: monsters that spot you alarm nearby stalkers (0 = disabled, 0–300) |
@@ -260,6 +260,25 @@ When reporting a problem, attach `stealth_overhaul.log` together with the engine
 - Outfit noise stats are read from the `noise_k` line in the outfit section (add it to any outfit to make it quieter/louder).
 
 ## Changelog
+
+### 2026-12-21 — v5.42: bug fixes from a code review and gameplay adjustments
+
+- **Flashlight glare needs the NPC's face** (`visual_memory_manager.script`).
+  - Aiming your light toward an NPC blinded them and made them suspicious at any distance, even from behind. Now the NPC must be within 25 m and facing you.
+- **SEARCHING (amber) is about you** (`stealth_ui.script`).
+  - Any danger noticed by a hostile (a grenade, a corpse, a fight between other NPCs) used to light it. Now the danger has to come from you. The alerts of AlifeTactics are told apart by who caused them. A danger of unknown origin still counts.
+- **An alarm duration of 0 turns that alarm off** (`monster_alarm_dur`, `squad_alert_dur`).
+- **Monsters no longer repeat their alarm every time they lose sight of you for a moment** (`stealth_ui.script`): each monster waits 10 s between alarms.
+- **An expired blood trail no longer comes back when you load a save** (`stealth_scent.script`).
+  - The game keeps the saved data of the mods in one table for the whole session. When there was no trail, this mod did not write its entry, so a later save kept the trail of an earlier one. Loading it brought back a trail that had already faded, and mutants could follow it.
+- **After a bandage, standing still no longer keeps your old blood fresh** (`stealth_scent.script`).
+  - With bloody boots, standing on the spot where you had been bleeding renewed that trail point at full strength for as long as you stayed there, and undid the 40% weaker scent of a bandaged trail. Now only real bleeding makes the blood pool.
+- **Turning body hiding off no longer leaves bodies hidden forever** (`stealth_takedown.script`).
+  - With `hide_corpse` off in MCM, the hidden bodies were never checked again, but NPCs still ignored them. Now they count as normal bodies while the option is off; turning it back on hides them again.
+- **The detection meter calms down at the right speed** (`stealth_ui.script`).
+  - When an NPC lost sight of you, the meter could lose the same seconds twice (about 24% extra for a 1 s gap), so it dropped faster than the 2.5 s half-life. It now drops a little slower than in v5.41, as intended.
+- **The diagnostic log keeps the lines written while the game loads** (`stealth_log.script`).
+  - *GAMMA Anti-Stutter* silences the log functions before the mods start. They were only put back on the first update, so the first lines of each session were lost. Now they are put back at start.
 
 ### 2026-12-12 — v5.41: mutants follow blood trails, body hiding redone
 

@@ -25,6 +25,8 @@ local last_update = 0      -- Timestamp (ms) of the last update, used for thrott
 local see_timer = 0        -- Timestamp (ms) of the last line-of-sight (see()) pass
 local seen_by = {}         -- id -> true while that NPC sees the actor (refreshed every 200 ms)
 local monster_seen = {}    -- monster id -> true while it has the actor in sight
+local monster_alarm_at = {}  -- monster id -> time of its last alarm
+local MONSTER_ALARM_COOLDOWN = 10000  -- ms: a monster that loses sight and finds you again stays quiet this long
 local calm_last = {}       -- Per-NPC timestamp of the last calm-down step (exponential decay clock)
 local compromised_until = 0
 local searching_until = 0
@@ -54,7 +56,10 @@ local function monster_alarm(obj, id, sees, radius, dur)
 	-- A monster that just spotted the actor alerts the hostile stalkers around it
 	if sees and not monster_seen[id] then
 		monster_seen[id] = true
-		if radius > 0 then
+		local tg = time_global()
+		local last = monster_alarm_at[id]
+		if radius > 0 and dur > 0 and not (last and tg - last < MONSTER_ALARM_COOLDOWN) then
+			monster_alarm_at[id] = tg
 			stealth_noise.alarm_nearby(obj, radius, dur)
 		end
 	elseif not sees then
@@ -67,13 +72,56 @@ local function decay_meter(id, tg)
 	-- calm the meter down along the same ease-out curve as visual_memory_manager.
 	local last_eval = visual_memory_manager.vis_last[id]
 	if last_eval and tg - last_eval > 250 then
-		local dt = (tg - (calm_last[id] or last_eval)) * 0.001
+		-- Decay from the latest calm-down step, ours or the engine's (shared clock, see below)
+		local vd = visual_memory_manager.vis_decay
+		local from = math.max(calm_last[id] or last_eval, vd and vd[id] or last_eval)
+		local dt = (tg - from) * 0.001
 		calm_last[id] = tg
 		local acc = (visual_memory_manager.vis_acc[id] or 0) * 0.5 ^ (dt / 2.5)  -- Halve every 2.5 s
 		visual_memory_manager.vis_acc[id] = acc > 0 and acc or 0
+		-- Share the calm-down clock: the engine's next evaluation decays from here,
+		-- not again from its own last evaluation (that would count these seconds twice).
+		if visual_memory_manager.vis_decay then visual_memory_manager.vis_decay[id] = tg end
 	else
 		calm_last[id] = nil
 	end
+end
+
+local at_getter, at_stamps = nil, nil   -- at_danger.get_script_danger and the stamp table behind it
+
+local function at_stamp_source(id)
+	-- Who caused the live AlifeTactics stamp of this NPC (object id), or nil if it cannot be told.
+	-- AT publishes only the strength of a stamp, so its private table is read (never written)
+	-- through the getter's upvalue, looked up once.
+	local getter = at_danger.get_script_danger
+	if getter ~= at_getter then
+		at_getter, at_stamps = getter, nil
+		if debug and debug.getupvalue then
+			for i = 1, 20 do
+				local name, value = debug.getupvalue(getter, i)
+				if not name then break end
+				if name == "script_danger" and type(value) == "table" then at_stamps = value break end
+			end
+		end
+	end
+	local stamp = at_stamps and at_stamps[id]
+	return stamp and stamp.id or nil
+end
+
+local function danger_is_about_actor(npc, id, actor_id)
+	-- The NPC is reacting to a danger: does it come from the actor? Unknown origin counts as yes,
+	-- so a search for the actor is never hidden; a fight or grenade between others is not one.
+	local other = false
+	if at_danger and at_danger.get_script_danger and at_danger.get_script_danger(id) then
+		local source = at_stamp_source(id)
+		if source == nil or source == actor_id then return true end
+		other = true  -- Caused by someone else: only a danger that is clearly the actor's counts
+	end
+	local bd = npc:best_danger()
+	if not bd then return not other end
+	local o, d = bd:object(), bd:dependent_object()
+	if not o and not d then return not other end
+	return (o and o:id() == actor_id) or (d and d:id() == actor_id) or false
 end
 
 function stealth_ui_update()
@@ -107,7 +155,7 @@ function stealth_ui_update()
 		local obj = level.object_by_id(id)
 		if not obj or not alive(obj) then
 			dead[#dead + 1] = id
-			monster_seen[id], seen_by[id] = nil, nil
+			monster_seen[id], seen_by[id], monster_alarm_at[id] = nil, nil, nil
 		elseif is_relevant_hostile(obj, actor_id) then
 			decay_meter(id, tg)
 			local monster = IsMonster(obj)
@@ -125,7 +173,8 @@ function stealth_ui_update()
 				local meter = seen and 1 or clamp((vis_acc[id] or 0) / (thr > 0 and thr or 35), 0, 1)
 				local st = db.storage[id]
 				local vma = alarm_boost[id]
-				local alert = (vma and vma > tg) or stealth_noise.is_suspect(obj) or (st and st.danger_flag) or false
+				local alert = (vma and vma > tg) or stealth_noise.is_suspect(obj)
+					or (st and st.danger_flag and danger_is_about_actor(obj, id, actor_id)) or false
 
 				if meter > max_meter then max_meter = meter end
 				if seen or combat then any_seen = true end

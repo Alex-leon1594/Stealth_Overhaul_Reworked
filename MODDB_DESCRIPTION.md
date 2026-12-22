@@ -41,7 +41,7 @@ A few seconds after a save loads, the mod checks its own files. If another mod r
 - **Factions see differently:** Military 1.3, Mercenaries / Monolith / Sin 1.2, Duty / Freedom 1.1, Bandits 0.95, Renegades 0.9, Ecologists 0.85.
 - Lights work for and against you:
   - NPCs coming from a bright area need a moment to see in the dark (0.6x).
-  - Your flashlight on an NPC's back blinds them (0.55x) and makes them suspicious.
+  - Your flashlight in the face of an NPC within 25 m blinds them (0.55x) and makes them suspicious.
   - NPCs firing an unsilenced weapon are 7x more visible for 0.2 s.
   - Anyone within 7 m of a burning campfire is easier to see.
   - Ghillie suits only camouflage you on natural ground.
@@ -80,6 +80,7 @@ A few seconds after a save loads, the mod checks its own files. If another mod r
 
 ### Latest updates
 
+- **v5.42:** bug fixes from a code review: an expired blood trail no longer comes back when you load a save, bloody boots no longer keep an old (bandaged) trail fresh while you stand still, turning body hiding off no longer leaves bodies hidden forever, the detection meter calms down at the right speed, and the log keeps its first lines with *GAMMA Anti-Stutter*. Also: flashlight glare needs the NPC to face you within 25 m, the HUD shows SEARCHING only for dangers that come from you (or of unknown origin), an alarm duration of 0 turns the alarm off, and each monster waits 10 s between alarms.
 - **v5.41:** mutants follow your blood trail, even after you stop bleeding, in packs and each species with its own nose (adjustable in MCM); blood pools and bloody footprints; and body hiding is redone: hold a key for 3 s, and NPCs can still find a hidden body. The diagnostic log works again with *GAMMA Anti-Stutter*, which silenced it. Fixes by Expand: blood scent range, NPCs look where a noise came from instead of at you through walls, the HUD survives revival mods, NPC night vision.
 - **v5.40:** fixed a crash in `xr_danger.script` with AlifeTactics, and the same kind of crash is now prevented in every script.
 - **v5.39:** the guards of the scientists' bunker near Yanov fight mutants again instead of letting them attack, and the threat indicators are smaller and more transparent, with a worn look (all adjustable in MCM).
@@ -133,7 +134,7 @@ Unos segundos después de cargar una partida, el mod comprueba sus propios archi
 - **Cada facción ve distinto:** Militares 1,3; Mercenarios / Monolito / Pecado 1,2; Deber / Libertad 1,1; Bandidos 0,95; Renegados 0,9; Ecologistas 0,85.
 - Las luces juegan a favor y en contra:
   - Los NPC que vienen de una zona iluminada tardan en ver en la oscuridad (0,6x).
-  - Tu linterna en la espalda de un NPC lo deslumbra (0,55x) y lo pone en sospecha.
+  - Tu linterna en la cara de un NPC a 25 m o menos lo deslumbra (0,55x) y lo pone en sospecha.
   - Los NPC que disparan un arma sin silenciador son 7 veces más visibles durante 0,2 s.
   - Cualquiera a menos de 7 m de una hoguera encendida se ve mejor.
   - Los trajes ghillie solo camuflan sobre terreno natural.
@@ -172,6 +173,7 @@ Unos segundos después de cargar una partida, el mod comprueba sus propios archi
 
 ### Últimas actualizaciones
 
+- **v5.42:** correcciones de una revisión del código: un rastro de sangre ya caducado no vuelve al cargar una partida, las botas manchadas ya no mantienen fresco un rastro antiguo (y vendado) mientras estás quieto, desactivar la ocultación de cadáveres ya no los deja ocultos para siempre, el medidor de detección baja a la velocidad correcta y el log conserva sus primeras líneas con *GAMMA Anti-Stutter*. Además: la linterna solo deslumbra a un NPC que te mire de frente a 25 m o menos, el HUD solo indica que te buscan ante peligros que vienen de ti (o de origen desconocido), una duración de alarma de 0 la desactiva y cada mutante espera 10 s entre alarmas.
 - **v5.41:** los mutantes siguen tu rastro de sangre, aunque hayas dejado de sangrar, en manada y cada especie con su olfato (ajustable en el MCM); charcos y huellas de sangre; y se rehace la ocultación de cadáveres: se mantiene una tecla 3 s y los NPC aún pueden encontrar el cuerpo. El log de diagnóstico vuelve a funcionar con *GAMMA Anti-Stutter*, que lo silenciaba. Arreglos de Expand: alcance del olor a sangre, los NPC miran de dónde vino un ruido en vez de a ti a través de las paredes, el HUD sobrevive a los mods de reanimación, visión nocturna de los NPC.
 - **v5.40:** se corrige un cierre del juego en `xr_danger.script` con AlifeTactics, y ese tipo de cierre queda prevenido en todos los scripts.
 - **v5.39:** los guardias del búnker de los científicos cerca de Yanov vuelven a pelear contra los mutantes en lugar de dejarse atacar, y los indicadores de amenaza son más pequeños y transparentes, con aspecto desgastado (todo ajustable en el MCM).
@@ -225,7 +227,7 @@ El changelog completo está en el README incluido con el mod.
 - **Фракции видят по-разному:** Военные 1,3; Наёмники / Монолит / Грех 1,2; Долг / Свобода 1,1; Бандиты 0,95; Ренегаты 0,9; Экологи 0,85.
 - Свет работает и за вас, и против вас:
   - NPC, пришедшим из освещённого места, нужно время, чтобы видеть в темноте (0,6x).
-  - Ваш фонарь, направленный NPC в спину, ослепляет его (0,55x) и делает подозрительным.
+  - Ваш фонарь, направленный в лицо NPC в пределах 25 м, ослепляет его (0,55x) и делает подозрительным.
   - NPC, стреляющие без глушителя, заметнее в 7 раз на 0,2 с.
   - Любой в пределах 7 м от горящего костра заметнее.
   - Костюмы «гилли» маскируют только на естественной поверхности.
@@ -264,6 +266,7 @@ El changelog completo está en el README incluido con el mod.
 
 ### Последние обновления
 
+- **v5.42:** исправления по итогам проверки кода: истёкший кровавый след больше не возвращается при загрузке сохранения, окровавленные ботинки больше не поддерживают старый (перевязанный) след свежим, пока вы стоите на месте, отключение скрытия тел больше не оставляет их скрытыми навсегда, шкала обнаружения спадает с правильной скоростью, а журнал сохраняет первые строки с *GAMMA Anti-Stutter*. Кроме того: фонарь ослепляет NPC, только если тот смотрит на вас в пределах 25 м, HUD показывает поиск только при опасности, исходящей от вас (или неизвестного происхождения), длительность тревоги 0 отключает её, а каждый мутант выжидает 10 с между тревогами.
 - **v5.41:** мутанты идут по вашему кровавому следу, даже когда кровотечение остановилось, стаями и у каждого вида свой нюх (настраивается в MCM); лужи и следы крови; а сокрытие трупов переделано: нужно удерживать клавишу 3 с, и NPC всё ещё могут найти спрятанное тело. Журнал диагностики снова работает с *GAMMA Anti-Stutter*, который его отключал. Исправления от Expand: дальность запаха крови, NPC смотрят туда, откуда донёсся шум, а не на вас сквозь стены, HUD не пропадает с модами воскрешения, ночное зрение NPC.
 - **v5.40:** исправлен вылет в `xr_danger.script` при AlifeTactics; такой же вылет теперь предотвращён во всех скриптах.
 - **v5.39:** охрана бункера учёных возле Янова снова сражается с мутантами, а не позволяет им нападать, а индикаторы угрозы стали меньше и прозрачнее, с потёртым видом (всё настраивается в MCM).

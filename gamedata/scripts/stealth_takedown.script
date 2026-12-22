@@ -11,8 +11,12 @@ local corpse_cleanup_timer = 0  -- Timestamp (ms) of the last corpse-registry cl
 local alive = stealth_util.alive                          -- Shared safe alive check (stealth_util.script)
 
 function is_corpse_hidden(obj)
+	-- With the option turned off in MCM, hidden bodies count as normal bodies again
+	-- (the registry is kept: turning it back on restores them).
+	-- Called on every danger evaluation: look the body up first, read MCM only for hidden ones.
 	local c = corpses[obj:id()]
-	return c and c.hidden == true
+	if not (c and c.hidden == true) then return false end
+	return stealth_mcm.get_config("hide_corpse") and true or false
 end
 
 local function on_eval_danger(npc, flags)
@@ -400,15 +404,15 @@ function stealth_takedown_update()
 	if tg - last_update < 200 then return end
 	last_update = tg
 
-	if not stealth_mcm.get_config("hide_corpse") then hiding = nil; return end
-
-	if tg - corpse_cleanup_timer > 30000 then          -- Prune the corpse registry once every 30 s
+	if tg - corpse_cleanup_timer > 30000 then          -- Prune the corpse registry once every 30 s (also with the option off)
 		corpse_cleanup_timer = tg
 		local sim = alife()
 		for id, c in pairs(corpses) do
 			if not (sim and sim:object(id)) then corpses[id] = nil end
 		end
 	end
+
+	if not stealth_mcm.get_config("hide_corpse") then hiding = nil; return end
 
 	update_hiding(tg)
 	if tg - last_scan >= SCAN_MS then

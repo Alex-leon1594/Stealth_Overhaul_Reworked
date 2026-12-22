@@ -232,7 +232,7 @@
 		<text>Deslumbramiento por linterna</text>
 	</string>
 	<string id="ui_mcm_stealth_glare_desc">
-		<text>Apuntar con la linterna directamente a la cara de un NPC lo deslumbra (su vision empeora), pero la luz delata tu posicion.</text>
+		<text>Apuntar con la linterna directamente a la cara de un NPC a 25 m o menos lo deslumbra (su vision empeora), pero la luz delata tu posicion: queda en sospecha.</text>
 	</string>
 
 	<string id="ui_mcm_stealth_adaptation">
