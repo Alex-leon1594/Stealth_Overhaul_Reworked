@@ -65,10 +65,15 @@ Based on the classic addon **«Stealth 2.0.1»** (by xcvb), extended with a full
   - Crouch, knife equipped, sneak behind an NPC who hasn't noticed you → the next knife swing is a silent kill.
   - Kills fire the same callbacks as *Stealth Kill Detection Fix* (`npc_on_death_callback` with the weapon as killer so NPCs don't aggro, plus `npc_on_silent_kill_callback` and the `silent_kills` statistic) — quests, loot and stats see your silent kills. Safe `pcall` guards make this a no-op if the fix isn't installed.
   - Hide bodies: crouch next to a body, face it and **hold the hide key** (MCM `hide_corpse_key`, default K) for 3 s; the progress shows at the bottom of the screen and a hostile stalker that sees you interrupts it. The body stays where it is and can still be looted: drag it somewhere dark first with the use key. NPCs ignore a hidden body until one walks right up to it (3 m) or lights it with a torch (15 m), or until the body is moved from where it was hidden. The hidden state and the hiding spot survive save/load.
-- **Blamed for a body** (`stealth_blame.script`)
-  - A neutral stalker who is investigating the body of someone from his own faction and sees you, the killer, turns his whole squad hostile. Hide the body or stay out of sight to avoid it. Traders, quest characters and companions never turn.
-  - The squad calms down if you put your weapon away and none of them sees you for 60 s; your previous relations with each member come back. There is no truce once you or a companion hurts one of them, and they will blame you again for anyone you kill later.
-  - Only this hostility can be undone: enemy factions, quests and squads you attacked are not affected. It works the same with AlifeTactics.
+- **Hostile squads and truces** (`stealth_blame.script`)
+  - **Blamed for a body:** a neutral stalker who is investigating the body of someone from his own faction and sees you, the killer, turns his whole squad hostile. Hide the body or stay out of sight to avoid it. Traders, quest characters and companions never turn.
+  - **Attacking a neutral:** as in vanilla, shooting a neutral (or someone of your own faction) turns every squad of his faction in that camp hostile. It is no longer always permanent.
+  - **Truce:** put your weapon away and stay out of a squad's sight, and your previous relations with each member come back:
+    - Squads that blamed you for a body or only witnessed the attack: 30 s.
+    - A squad with someone wounded by you or a companion: 90 s. Every new hit starts the time again.
+    - A squad that has lost someone to you or a companion: never.
+    - Each squad forgives you only once.
+  - Enemy factions and hostility from quests are not affected. It works the same with AlifeTactics.
 - **Whole-camp weapon warnings** (`stealth_meet.script`, MCM `squad_weapon_warn`)
   - In vanilla only squad leaders tell you to put your weapon away. With this option every neutral NPC near you does, with one voice per campfire, and up close they keep aiming at you instead of turning away. Turn it off for the vanilla behaviour.
 - **Compatibility check** (`stealth_compat.script`)
@@ -174,7 +179,7 @@ gamedata/scripts/
 ├── stealth_ui.script             Detection model for the HUD (stalker + monster threats, status), monster alert
 ├── stealth_hud.script            HUD: threat indicators + stealth panel
 ├── stealth_takedown.script       Silent kills, corpse hiding
-├── stealth_blame.script          Squads blame you for a body they find, and calm down if you back off
+├── stealth_blame.script          Squads that turn on you (a body, an attack on a neutral), and their truce
 ├── stealth_meet.script           Optional: whole neutral squads react to a drawn weapon (wraps xr_meet.init_meet)
 ├── stealth_nvg.script            NPC NVG system (rank-gated, eye dot particle, headlamp off)
 ├── stealth_scent.script          Blood trail: records where you bled, hostile mutants (and their packs) follow it
@@ -294,8 +299,13 @@ This update adds difficulty presets, makes nights darker for your enemies, gives
 
 #### AI
 - Fixed neutral squads almost never reacting when they caught the killer. If a stalker investigating the body of someone from his own faction sees you and you killed him, his squad now turns hostile. Previously, they stayed neutral in nearly every case. Traders, quest characters and companions never turn.
-- Added a way to calm that squad down: put your weapon away and stay out of their sight for 60 seconds, and your previous relations return. This is not possible if you or a companion hurts one of them. Hostility from enemy factions or quests does not change.
-- Added on-screen messages when a squad blames you for a body and when it calms down.
+- Added truces with neutral squads you have turned against you, and with squads of your own faction. Put your weapon away and stay out of their sight, and your previous relations return. Previously, attacking a neutral made every squad of his faction in that camp hostile permanently.
+  - Squads that caught you after finding a body, or only witnessed the attack: 30 seconds.
+  - Squads with someone wounded by you or a companion: 90 seconds. Every new hit starts the time again.
+  - Squads that have lost someone to you or a companion never forgive you.
+  - Each squad forgives you only once.
+  - Hostility from enemy factions or quests does not change.
+- Added on-screen messages when squads turn hostile, when they calm down (and how long the rest still need), when being seen starts the wait again and when a squad will not forgive you.
 - Fixed "NPC night vision" not turning off completely. Switching it off now also removes the dots at the eyes and gives those stalkers their headlamps back.
 - Limited "Memory", "Strength of NPC night vision" and the alarm durations to how enemies detect you. They no longer affect fights between NPCs.
 

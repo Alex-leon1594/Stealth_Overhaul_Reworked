@@ -158,6 +158,7 @@ local function try_takedown(source)
 		end
 	end
 
+	if stealth_blame then pcall(stealth_blame.before_attack, best) end  -- kill() sends no hit: note who is neutral now
 	local kill_ok, kill_err = pcall(function() best:kill(db.actor) end)
 	if not kill_ok then
 		stealth_log.error("TAKEDOWN", "kill() failed on NPC %d: %s", best:id(), tostring(kill_err))

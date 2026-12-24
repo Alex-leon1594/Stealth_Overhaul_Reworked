@@ -291,10 +291,25 @@
 		<text>Someone found a hidden body</text>
 	</string>
 	<string id="st_stealth_blame_hostile">
-		<text>They found the body and saw you: the squad is now hostile. Put your weapon away and stay out of sight for a minute and they will calm down.</text>
+		<text>They found the body and saw you: the squad is now hostile. Put your weapon away and stay out of sight for %d seconds and they will calm down.</text>
+	</string>
+	<string id="st_stealth_blame_attack">
+		<text>You attacked a neutral: his camp is now hostile. Put your weapon away and stay out of sight: the witnesses calm down after %d seconds, a squad with wounded after %d. A squad that has lost someone will not forgive you.</text>
+	</string>
+	<string id="st_stealth_blame_never">
+		<text>This squad will not forgive you</text>
+	</string>
+	<string id="st_stealth_blame_partial">
+		<text>Some of them have calmed down, but a squad is still hostile. Stay out of sight for about %d more seconds.</text>
+	</string>
+	<string id="st_stealth_blame_partial_never">
+		<text>Some of them have calmed down, but a squad near you will never forgive you</text>
+	</string>
+	<string id="st_stealth_blame_seen">
+		<text>They have seen you: the wait starts again</text>
 	</string>
 	<string id="st_stealth_blame_truce">
-		<text>The squad that blamed you for the body has calmed down</text>
+		<text>The squad has calmed down</text>
 	</string>
 	<string id="st_stealth_scent_warn">
 		<text>Something has caught the scent of your blood...</text>

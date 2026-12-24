@@ -292,10 +292,25 @@
 		<text>Alguien ha encontrado un cuerpo oculto</text>
 	</string>
 	<string id="st_stealth_blame_hostile">
-		<text>Han encontrado el cadáver y te han visto: la escuadra ahora es hostil. Guarda el arma y no te dejes ver durante un minuto para que se calmen.</text>
+		<text>Han encontrado el cadáver y te han visto: la escuadra ahora es hostil. Guarda el arma y no te dejes ver durante %d segundos para que se calmen.</text>
+	</string>
+	<string id="st_stealth_blame_attack">
+		<text>Has atacado a un neutral: su campamento ahora es hostil. Guarda el arma y no te dejes ver: los testigos se calman tras %d segundos; una escuadra con heridos, tras %d. La que haya perdido a alguien no te perdonará.</text>
+	</string>
+	<string id="st_stealth_blame_never">
+		<text>Esta escuadra no te perdonará</text>
+	</string>
+	<string id="st_stealth_blame_partial">
+		<text>Algunos se han calmado, pero una escuadra sigue siendo hostil. No te dejes ver durante unos %d segundos más.</text>
+	</string>
+	<string id="st_stealth_blame_partial_never">
+		<text>Algunos se han calmado, pero una escuadra cercana no te perdonará nunca</text>
+	</string>
+	<string id="st_stealth_blame_seen">
+		<text>Te han visto: la espera vuelve a empezar</text>
 	</string>
 	<string id="st_stealth_blame_truce">
-		<text>La escuadra que te culpaba del cadáver se ha calmado</text>
+		<text>La escuadra se ha calmado</text>
 	</string>
 	<string id="st_stealth_scent_warn">
 		<text>Algo ha olido tu sangre...</text>
