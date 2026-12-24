@@ -291,6 +291,12 @@
 	<string id="st_stealth_corpse_found">
 		<text>Alguien ha encontrado un cuerpo oculto</text>
 	</string>
+	<string id="st_stealth_blame_hostile">
+		<text>Han encontrado el cadáver y te han visto: la escuadra ahora es hostil. Guarda el arma y no te dejes ver durante un minuto para que se calmen.</text>
+	</string>
+	<string id="st_stealth_blame_truce">
+		<text>La escuadra que te culpaba del cadáver se ha calmado</text>
+	</string>
 	<string id="st_stealth_scent_warn">
 		<text>Algo ha olido tu sangre...</text>
 	</string>

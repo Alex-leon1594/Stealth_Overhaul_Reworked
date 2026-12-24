@@ -15,6 +15,7 @@ OWN_SCRIPTS = {
 	"visual_memory_manager", "xr_danger", "xr_combat_ignore", "stealth_mcm", "stealth_nvg",
 	"trans_outfit", "stealth_hud", "stealth_log", "stealth_meet", "stealth_noise",
 	"stealth_takedown", "stealth_ui", "stealth_util", "stealth_scent", "stealth_blood",
+	"stealth_blame",
 }
 
 -- File shipped only by the original Stealth Overhaul (xcvb), which this mod replaces. Its light

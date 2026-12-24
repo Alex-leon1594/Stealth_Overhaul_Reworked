@@ -287,6 +287,12 @@
 	<string id="st_stealth_corpse_found">
 		<text>Кто-то нашёл спрятанное тело</text>
 	</string>
+	<string id="st_stealth_blame_hostile">
+		<text>Они нашли тело и увидели вас: отряд теперь враждебен. Уберите оружие и не попадайтесь им на глаза минуту, и они успокоятся.</text>
+	</string>
+	<string id="st_stealth_blame_truce">
+		<text>Отряд, обвинявший вас в убийстве, успокоился</text>
+	</string>
 	<string id="st_stealth_scent_warn">
 		<text>Что-то учуяло запах вашей крови...</text>
 	</string>

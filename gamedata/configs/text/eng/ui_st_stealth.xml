@@ -290,6 +290,12 @@
 	<string id="st_stealth_corpse_found">
 		<text>Someone found a hidden body</text>
 	</string>
+	<string id="st_stealth_blame_hostile">
+		<text>They found the body and saw you: the squad is now hostile. Put your weapon away and stay out of sight for a minute and they will calm down.</text>
+	</string>
+	<string id="st_stealth_blame_truce">
+		<text>The squad that blamed you for the body has calmed down</text>
+	</string>
 	<string id="st_stealth_scent_warn">
 		<text>Something has caught the scent of your blood...</text>
 	</string>

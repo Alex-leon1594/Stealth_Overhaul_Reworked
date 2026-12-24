@@ -50,9 +50,9 @@ local function notify_silent_kill(victim)
 	end)
 end
 
-local function is_protected_target(npc)
-	-- NPCs a takedown must never pick: companions, story/unscriptable characters,
-	-- invulnerable NPCs and traders/peaceful service NPCs.
+function is_protected_target(npc)
+	-- NPCs a takedown must never pick, and that never blame the player for a body (stealth_blame):
+	-- companions, story/unscriptable characters, invulnerable NPCs and traders/peaceful service NPCs.
 	if npc:has_info("npcx_is_companion") then return true end
 	if xcreature and xcreature.is_companion and xcreature.is_companion(npc) then return true end
 	local ok_inv, inv = pcall(npc.invulnerable, npc)

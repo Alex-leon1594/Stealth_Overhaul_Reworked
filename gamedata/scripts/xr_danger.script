@@ -659,21 +659,9 @@ local function script_action_danger_corpse(npc,st,bd,best_danger_object,dependen
 	local dst = db.storage[bdo:id()]
 	local killer = dependent_object or dst and dst.death_by_id and (db.storage[dst.death_by_id] and db.storage[dst.death_by_id].object or level.object_by_id(dst.death_by_id))
 
-	-- force hostile to killer
-	if ((tonumber(st.stage) or 0) >= 4 and killer and killer:id() == AC_ID and killer:alive() and npc:relation(killer) < game_object.enemy and npc:see(killer)) then
-		local squad = get_object_squad(npc)
-		if (squad) then
-			for k in squad:squad_members() do
-				-- separate local: reusing `npc` here made the rest of this function act on the last squad member
-				local member = db.storage[k.id] and db.storage[k.id].object or level.object_by_id(k.id)
-				if(member) then
-					member:force_set_goodwill( -1000, killer)
-				end
-			end
-		else
-			npc:force_set_goodwill( -1000, killer)
-		end
-		--printf("xr_danger.script_action_danger_corpse: forced enemies %s and %s",npc:name(), killer:name())
+	-- He sees the player who killed one of his own: the squad turns hostile (stealth_blame.script)
+	if ((tonumber(st.stage) or 0) >= 4 and stealth_blame) then
+		stealth_blame.witness(npc, bdo, killer)
 	end
 
 	--printf("stage = %s",st.stage)

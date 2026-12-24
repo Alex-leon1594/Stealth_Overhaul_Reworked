@@ -1,0 +1,322 @@
+-- Stealth Overhaul: blamed for a body, and the way back
+-- by Reworked
+--
+-- A neutral stalker who is investigating the body of someone of his own faction and sees the
+-- player who killed him turns his squad hostile. The danger scheme already does the investigating
+-- (xr_danger here, at_danger with AlifeTactics); this module decides what happens when he sees you.
+--
+-- Why the vanilla code hardly ever worked: it called force_set_goodwill(-1000), but the engine only
+-- takes the faction relations into account there. Reputation (0..500) and rank (0..800) are added
+-- afterwards, and an NPC is an enemy below -999: with a neutral reputation on both sides
+-- (+300) the squad stayed neutral, at -700. HOSTILE leaves room for the largest bonus.
+--
+-- The truce: that hostility, and only that one, ends when no online member of the squad has seen
+-- the player for CALM_MS while the player's weapon was put away. Each member then gets back the
+-- personal goodwill it had before. Once the player (or a companion) hurts the squad there is no truce.
+-- Squads that were hostile for any other reason are never touched, and a member whose relation is
+-- changed by someone else meanwhile (a quest, another mod) is left alone.
+--
+-- The engine moves these values too: every attack on the squad, or on any squad that shares its smart
+-- terrain, and every help in a fight goes through ChangeGoodwill, which clamps the personal goodwill to
+-- personal_goodwill_limits (-3000..2000). That RAISES the value set here, and a squad that likes the
+-- player's faction could turn neutral while being shot. So the hostility is set again after each one.
+--
+-- After a truce the squad does not blame the player again for anyone who died before it.
+
+STEALTH_REWORKED = true  -- Marker checked by stealth_compat.script (this file is Stealth Overhaul Reworked's own)
+
+local HOSTILE    = -5137            -- total goodwill set on the squad: like the -5000 of vanilla dialogues, but recognisable as ours
+local CALM_MS    = 60000            -- unseen with the weapon put away for this long: truce
+local SCAN_MS    = 1000
+local MAX_STEP   = 2000             -- longest time one scan can add (loading, stutter)
+local QUEST_GAP  = -5000 - HOSTILE  -- how far over our value a script's force_set_goodwill(-5000) lands
+local HELP_MAX   = 400              -- goodwill the engine may add between two scans: helping them in a fight gives +1, or +200
+                                    -- when the one helped is a neutral squad of the same smart terrain
+local STAGE_SEEN = 4                -- stage of the corpse investigation from which seeing the player counts
+local MEMORY_MS  = 4 * 3600 * 1000  -- game time a truce is remembered (NPCs ignore bodies older than 3 h 20 min)
+
+-- squad id (or NPC id without a squad) -> {
+--   m    = {[npc id] = {b = personal goodwill before, s = personal goodwill set here}},
+--   calm = ms unseen with the weapon put away,
+--   final = true once the player has hurt them: no truce,
+--   at   = game time (ms) of the truce; members still in `m` were offline and get theirs when they return }
+squads = {}
+local last_scan = nil
+local rescan = false                -- the player has just hit something: look at the squads on the next frame
+local goodwill_floor = -3000        -- lower end of personal_goodwill_limits
+
+local alive = stealth_util.alive
+
+local TEXT_FALLBACK = {
+	st_stealth_blame_hostile = "They found the body and saw you: the squad is now hostile. Put your weapon away and stay out of sight for a minute and they will calm down.",
+	st_stealth_blame_truce = "The squad that blamed you for the body has calmed down",
+}
+local function tip(id, ms)
+	local t = game and game.translate_string and game.translate_string(id)
+	if not t or t == id then t = TEXT_FALLBACK[id] end
+	news_manager.send_tip(db.actor, t, 0, nil, ms)
+end
+
+local function squad_of(npc)
+	local ok, squad = pcall(get_object_squad, npc)
+	return ok and squad or nil
+end
+
+local function online_members(npc)
+	-- Living online members of the NPC's squad (the NPC alone without a squad), and the record key
+	local squad = squad_of(npc)
+	if not squad then return {npc}, npc:id() end
+	local out = {}
+	for k in squad:squad_members() do
+		local o = db.storage[k.id] and db.storage[k.id].object or level.object_by_id(k.id)
+		if o and alive(o) then out[#out + 1] = o end
+	end
+	return out, squad.id
+end
+
+local function restore_goodwill(npc, personal)
+	-- set_goodwill clamps to 2000, and squads that a script made neutral hold more than that (their
+	-- faction's hatred is discounted). force_set_goodwill does not clamp, but takes a total: after setting
+	-- a total of 0, the personal value is minus the faction part.
+	local actor = db.actor
+	npc:force_set_goodwill(0, actor)
+	npc:force_set_goodwill(personal - npc:goodwill(actor), actor)
+end
+
+local function moved_by_engine(cur, set)
+	-- True when an attack or a help explains the change from `set` to `cur` (see the header)
+	if cur == goodwill_floor then return true end
+	return cur > goodwill_floor and cur <= math.max(set, goodwill_floor) + HELP_MAX and cur ~= set + QUEST_GAP
+end
+
+local function ms_since(at)
+	-- game.time() is a 32-bit counter of game ms: it wraps every 49.7 game days
+	local d = game.time() - at
+	return d < 0 and d + 4294967296 or d
+end
+
+local function is_settled(rec, corpse)
+	-- True when the body died before the last truce with this squad
+	if not (rec and rec.at) then return false end
+	local st = db.storage[corpse:id()]
+	if not (st and st.death_time) then return true end
+	return game.get_game_time():diffSec(st.death_time) >= ms_since(rec.at) / 1000
+end
+
+local function accuse(npc, corpse)
+	local actor = db.actor
+	local members, key = online_members(npc)
+	local rec = squads[key] or {m = {}}
+	local n = 0
+	for _, o in ipairs(members) do
+		-- Members that were hostile already stay as they are; service, story and companion NPCs never turn
+		if o:relation(actor) < game_object.enemy and not stealth_takedown.is_protected_target(o) then
+			local id, before = o:id(), o:goodwill(actor)
+			local old = rec.m[id]
+			-- Already blamed, and neutral only until the next scan because the engine has just moved the value
+			if old and moved_by_engine(before, old.s) then before = old.b else n = n + 1 end
+			o:force_set_goodwill(HOSTILE, actor)
+			rec.m[id] = {b = before, s = o:goodwill(actor)}
+		end
+	end
+	if n == 0 then return end
+	rec.calm, rec.at = 0, nil
+	squads[key] = rec
+	stealth_log.count("blamed_for_body")
+	stealth_log.log(string.format("Blamed for body %d: %s (ID %d) sees the actor, %d member(s) of squad %d turn hostile",
+		corpse:id(), npc:character_name() or npc:name(), npc:id(), n, key), "BLAME")
+	tip("st_stealth_blame_hostile", 8000)
+end
+
+function witness(npc, corpse, killer)
+	-- `npc` is investigating `corpse`. Returns nil when he has nothing on the player, "accused" when the
+	-- squad turns hostile, or the reason why he lets it go.
+	local actor = db.actor
+	if not (actor and npc and corpse and killer and killer:id() == AC_ID and actor:alive() and alive(npc)) then return nil end
+	if not (npc:relation(actor) < game_object.enemy and npc:see(actor)) then return nil end
+	if stealth_takedown.is_protected_target(npc) then return "protected" end
+	if not IsStalker(corpse) or character_community(corpse) ~= character_community(npc) then return "not_his_own" end
+	if stealth_takedown.is_corpse_hidden(corpse) then return "hidden" end
+	local squad = squad_of(npc)
+	if is_settled(squads[squad and squad.id or npc:id()], corpse) then return "settled" end
+	accuse(npc, corpse)
+	return "accused"
+end
+
+------------------------------------------------------------------ the truce
+
+local function is_gone(id)
+	-- True when the NPC no longer exists or died offline
+	local se = alife():object(id)
+	if not se then return true end
+	local ok, living = pcall(se.alive, se)
+	return ok and living == false
+end
+
+local function weapon_out()
+	local item = db.actor:active_item()
+	return item and IsWeapon(item) and true or false
+end
+
+local function update_squad(key, rec, dt)
+	local actor = db.actor
+	local online, seen = {}, false
+	for id, m in pairs(rec.m) do
+		local npc = level.object_by_id(id)
+		if npc then
+			local cur = alive(npc) and npc:goodwill(actor)
+			if not cur or (cur ~= m.s and not moved_by_engine(cur, m.s)) then
+				rec.m[id] = nil                              -- Dead, or someone else changed the relation
+			else
+				if cur ~= m.s then
+					npc:force_set_goodwill(HOSTILE, actor)
+					m.s = npc:goodwill(actor)
+				end
+				online[id] = npc
+				seen = seen or npc:see(actor)
+			end
+		elseif is_gone(id) then
+			rec.m[id] = nil
+		end
+	end
+
+	if not rec.at then
+		if next(rec.m) == nil then squads[key] = nil; return end
+		if rec.final then return end
+		-- With the whole squad offline there is nobody to put the weapon away for
+		if seen or (next(online) ~= nil and weapon_out()) then
+			rec.calm = 0
+			return
+		end
+		rec.calm = rec.calm + dt
+		if rec.calm < CALM_MS then return end
+		rec.at = game.time()
+		stealth_log.count("blame_truces")
+		stealth_log.log(string.format("Squad %d has calmed down", key), "BLAME")
+		if next(online) ~= nil then tip("st_stealth_blame_truce", 5000) end
+	elseif next(rec.m) == nil then
+		if ms_since(rec.at) > MEMORY_MS then squads[key] = nil end
+		return
+	end
+
+	for id, npc in pairs(online) do
+		restore_goodwill(npc, rec.m[id].b)
+		rec.m[id] = nil
+	end
+end
+
+function update()
+	if next(squads) == nil then last_scan = nil; return end
+	if not (db.actor and db.actor:alive()) then return end
+	local tg = time_global()
+	if last_scan and not rescan and tg - last_scan < SCAN_MS then return end
+	rescan = false
+	local dt = last_scan and math.min(tg - last_scan, MAX_STEP) or 0
+	last_scan = tg
+	for key, rec in pairs(squads) do update_squad(key, rec, dt) end
+end
+
+local function no_truce(key, rec)
+	-- With everyone forgiven already the engine decides what the hit means; the old bodies stay settled
+	if rec.final or (rec.at and next(rec.m) == nil) then return end
+	rec.final, rec.at = true, nil
+	stealth_log.log(string.format("Squad %d: no truce, attacked by the actor", key), "BLAME")
+end
+
+local function provoked(npc, who)
+	-- The player or a companion hurt `npc`: his squad gets no truce
+	if next(squads) == nil or not (npc and who) then return end
+	if who:id() ~= AC_ID and not (IsStalker(who) and who:has_info("npcx_is_companion")) then return end
+	rescan = true                                            -- The engine changes the goodwill right after this callback
+	local id = npc:id()
+	local squad = squad_of(npc)
+	if squad and squads[squad.id] then return no_truce(squad.id, squads[squad.id]) end
+	for key, rec in pairs(squads) do                         -- A dead member may have left its squad already
+		if rec.m[id] then return no_truce(key, rec) end
+	end
+end
+
+function on_hit(npc, amount, dir, who) provoked(npc, who) end
+function on_death(npc, who) provoked(npc, who) end
+
+local function helped(who)
+	-- The player hurt a mutant: if it was attacking them, the engine changes their goodwill
+	if next(squads) ~= nil and who and who:id() == AC_ID then rescan = true end
+end
+function on_monster_hit(monster, amount, dir, who) helped(who) end
+function on_monster_death(monster, who) helped(who) end
+
+------------------------------------------------------------------ AlifeTactics
+
+local function at_corpse_check(npc, a)
+	-- AlifeTactics' danger action has its own copy of the vanilla accusation (-1000). When the squad has
+	-- just turned hostile here, that copy does not run. When this module lets it go, returns the personal
+	-- goodwill of the squad, to undo what AT is about to set.
+	if not (npc and a and (tonumber(a.stage) or 0) >= STAGE_SEEN) then return nil end
+	local bd = npc:best_danger()
+	if not (bd and bd:type() == danger_object.entity_corpse) then return nil end
+	local corpse = bd:object()
+	local st = corpse and db.storage[corpse:id()]
+	if not (st and st.death_by_id == AC_ID) then return nil end
+	local res = witness(npc, corpse, db.actor)
+	if res == nil or res == "accused" then return nil end
+	local undo = {}
+	for _, o in ipairs((online_members(npc))) do undo[#undo + 1] = {o, o:goodwill(db.actor)} end
+	return undo
+end
+
+local function patch_alifetactics()
+	local ok, class = pcall(function() return at_danger and at_danger.at_action_danger end)
+	if not (ok and class and class.execute) or at_danger.__stealth_blame then return end
+	at_danger.__stealth_blame = true
+	local orig = class.execute
+	local check = stealth_log.guard("stealth_blame.at_corpse_check", function(self, out) out.undo = at_corpse_check(self.object, self.a) end)
+	class.execute = function(self)
+		local out = {}
+		check(self, out)
+		orig(self)
+		if out.undo and db.actor then
+			for _, u in ipairs(out.undo) do
+				if u[1]:goodwill(db.actor) ~= u[2] then restore_goodwill(u[1], u[2]) end
+			end
+		end
+	end
+end
+
+------------------------------------------------------------------ save / load
+
+function save_state(m_data)
+	m_data.stealth_blame = next(squads) ~= nil and squads or nil
+end
+
+function load_state(m_data)
+	squads, last_scan = {}, nil
+	local saved = m_data and m_data.stealth_blame
+	if type(saved) ~= "table" then return end
+	for key, rec in pairs(saved) do
+		if type(key) == "number" and type(rec) == "table" and type(rec.m) == "table" then
+			local m = {}
+			for id, v in pairs(rec.m) do
+				if type(id) == "number" and type(v) == "table" and tonumber(v.b) and tonumber(v.s) then m[id] = {b = v.b, s = v.s} end
+			end
+			squads[key] = {m = m, calm = tonumber(rec.calm) or 0, at = tonumber(rec.at), final = rec.final == true or nil}
+		end
+	end
+end
+
+local function read_goodwill_floor()
+	local s = ini_sys and ini_sys:r_string_ex("action_points", "personal_goodwill_limits")
+	return s and tonumber(s:match("^%s*(-?%d+)")) or -3000
+end
+
+function on_game_start()
+	goodwill_floor = read_goodwill_floor()
+	RegisterScriptCallback("actor_on_update", stealth_log.guard("stealth_blame.update", update))
+	RegisterScriptCallback("npc_on_hit_callback", stealth_log.guard("stealth_blame.on_hit", on_hit))
+	RegisterScriptCallback("npc_on_death_callback", stealth_log.guard("stealth_blame.on_death", on_death))
+	RegisterScriptCallback("monster_on_hit_callback", stealth_log.guard("stealth_blame.on_monster_hit", on_monster_hit))
+	RegisterScriptCallback("monster_on_death_callback", stealth_log.guard("stealth_blame.on_monster_death", on_monster_death))
+	RegisterScriptCallback("save_state", save_state)
+	RegisterScriptCallback("load_state", load_state)
+	patch_alifetactics()
+end

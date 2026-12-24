@@ -65,6 +65,10 @@ Based on the classic addon **«Stealth 2.0.1»** (by xcvb), extended with a full
   - Crouch, knife equipped, sneak behind an NPC who hasn't noticed you → the next knife swing is a silent kill.
   - Kills fire the same callbacks as *Stealth Kill Detection Fix* (`npc_on_death_callback` with the weapon as killer so NPCs don't aggro, plus `npc_on_silent_kill_callback` and the `silent_kills` statistic) — quests, loot and stats see your silent kills. Safe `pcall` guards make this a no-op if the fix isn't installed.
   - Hide bodies: crouch next to a body, face it and **hold the hide key** (MCM `hide_corpse_key`, default K) for 3 s; the progress shows at the bottom of the screen and a hostile stalker that sees you interrupts it. The body stays where it is and can still be looted: drag it somewhere dark first with the use key. NPCs ignore a hidden body until one walks right up to it (3 m) or lights it with a torch (15 m), or until the body is moved from where it was hidden. The hidden state and the hiding spot survive save/load.
+- **Blamed for a body** (`stealth_blame.script`)
+  - A neutral stalker who is investigating the body of someone from his own faction and sees you, the killer, turns his whole squad hostile. Hide the body or stay out of sight to avoid it. Traders, quest characters and companions never turn.
+  - The squad calms down if you put your weapon away and none of them sees you for 60 s; your previous relations with each member come back. There is no truce once you or a companion hurts one of them, and they will blame you again for anyone you kill later.
+  - Only this hostility can be undone: enemy factions, quests and squads you attacked are not affected. It works the same with AlifeTactics.
 - **Whole-camp weapon warnings** (`stealth_meet.script`, MCM `squad_weapon_warn`)
   - In vanilla only squad leaders tell you to put your weapon away. With this option every neutral NPC near you does, with one voice per campfire, and up close they keep aiming at you instead of turning away. Turn it off for the vanilla behaviour.
 - **Compatibility check** (`stealth_compat.script`)
@@ -170,6 +174,7 @@ gamedata/scripts/
 ├── stealth_ui.script             Detection model for the HUD (stalker + monster threats, status), monster alert
 ├── stealth_hud.script            HUD: threat indicators + stealth panel
 ├── stealth_takedown.script       Silent kills, corpse hiding
+├── stealth_blame.script          Squads blame you for a body they find, and calm down if you back off
 ├── stealth_meet.script           Optional: whole neutral squads react to a drawn weapon (wraps xr_meet.init_meet)
 ├── stealth_nvg.script            NPC NVG system (rank-gated, eye dot particle, headlamp off)
 ├── stealth_scent.script          Blood trail: records where you bled, hostile mutants (and their packs) follow it
@@ -232,6 +237,7 @@ Compatible with the GAMMA Alife pack (updated for **AlifeTactics 1.3.0** and **x
 - **AlifeGuard 1.4.0** — no interaction (NPC guarding/sanitizer).
 - **AlifeTactics, details:**
   - **Hidden corpses** never trigger danger until an NPC finds them, even under AT: the suppression lives in a global `npc_on_eval_danger` subscriber (`stealth_takedown.script`) that fires under vanilla, this mod's, or AT's danger evaluator.
+  - **Blamed for a body** (`stealth_blame.script`): AT has its own copy of the vanilla accusation, with the same flaw. This mod checks first, so the squad turns hostile and can calm down under AT too.
   - **Footstep noise**: when AT's movement-noise is enabled (MCM `noise_handoff`, default ON), stalker footstep alerting is delegated to AT (`at_sound.script`), avoiding duplicate stamping; this mod keeps its HUD noise bar (showing AT's footstep radius), item-drop noise and monster alarms.
   - **Squad disclosure gate** (`stealth_noise.script`, MCM `at_disclosure_gate`, default ON): actor disclosures through xlibs only go through when the NPC can actually see the actor or is already fighting him. NPC-vs-NPC disclosures pass through untouched.
   - AT's knife-miss alert and this mod's takedown coexist: a takedown kills the target, so AT finds no living target to alert.
@@ -275,7 +281,7 @@ The log and the STATS block are off by default. When reporting a problem, turn o
 
 ### 2026-12-24 — v5.44: Patch Notes
 
-This update adds difficulty presets, makes nights darker for your enemies and fixes camouflage and the detection meter.
+This update adds difficulty presets, makes nights darker for your enemies, gives the bodies you leave behind real consequences, and fixes camouflage and the detection meter.
 
 #### Gameplay
 - Reduced how well NPCs and mutants see you at night (21:00 to 4:00). Night brightness is now 2.25 instead of 3.5, so they usually need two to three times longer to notice you at night. Daytime detection is unchanged.
@@ -287,6 +293,9 @@ This update adds difficulty presets, makes nights darker for your enemies and fi
 - Changed the detection meter to match the real detection. It fills steadily while an enemy has a line of sight to you and empties about half a second after you break it. If a stalker only looks to the side, it holds for up to 5 seconds. Previously, it faded while the enemy was still noticing you, so you could be spotted before it was full.
 
 #### AI
+- Fixed neutral squads almost never reacting when they caught the killer. If a stalker investigating the body of someone from his own faction sees you and you killed him, his squad now turns hostile. Previously, they stayed neutral in nearly every case. Traders, quest characters and companions never turn.
+- Added a way to calm that squad down: put your weapon away and stay out of their sight for 60 seconds, and your previous relations return. This is not possible if you or a companion hurts one of them. Hostility from enemy factions or quests does not change.
+- Added on-screen messages when a squad blames you for a body and when it calms down.
 - Fixed "NPC night vision" not turning off completely. Switching it off now also removes the dots at the eyes and gives those stalkers their headlamps back.
 - Limited "Memory", "Strength of NPC night vision" and the alarm durations to how enemies detect you. They no longer affect fights between NPCs.
 
