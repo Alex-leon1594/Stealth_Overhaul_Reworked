@@ -43,16 +43,16 @@ function actor_on_update()
 	if not allow_upd or (tg - last_update < 200) then return end -- Throttle to 5 times per second
 	last_update = tg
 
-	local nvg_mcm_val = stealth_mcm.get_config("nvg_sight")
+	local nvg_on = stealth_mcm.get_config("npc_nvg")
 	local hrs = level.get_time_hours() + level.get_time_minutes() / 60
 	local is_night = (hrs > 21 or hrs < 5)
 
 	-- If NVG system is off and it's not night, no need to loop
-	if nvg_mcm_val <= 0 and not is_night then
+	if not nvg_on and not is_night then
 		return
 	end
 
-	local should_play_particles = nvg_mcm_val > 0 and is_night
+	local should_play_particles = nvg_on and is_night
 	local ids_to_remove
 
 	for npc_id, owns in pairs(stealth_nvg_ps) do
@@ -164,7 +164,7 @@ if sr_light and sr_light.check_light then
 		local hrs = level.get_time_hours() + level.get_time_minutes() / 60
 		local is_night = (hrs > 21 or hrs < 5)
 
-		if not (stealth_mcm.get_config("nvg_sight") > 0 and has_nvg(npc) and is_night) then -- MCM check here is fine as it's not per-frame
+		if not (stealth_mcm.get_config("npc_nvg") and has_nvg(npc) and is_night) then -- MCM check here is fine as it's not per-frame
 			return scuffed_sr_light_patch(npc)
 		end
 
@@ -218,7 +218,7 @@ end
 
 function actor_on_first_update()
 	local correct_game_ver = GAME_VERSION and (string.find(GAME_VERSION, "1.5.2") or string.find(GAME_VERSION, "1.5.3"))
-	if not correct_game_ver then  -- Strength 0 keeps the rolls: the option can be turned back on during play (fix by Expand)
+	if not correct_game_ver then  -- The option off keeps the rolls: it can be turned back on during play (fix by Expand)
 		empty_table(stealth_nvg_ps)
 		return
 	end

@@ -56,13 +56,13 @@ A few seconds after a save loads, the mod checks its own files. If another mod r
 - Visible blood (Modded Exes): a pool grows where you stand bleeding, and stepping in blood leaves bloody footprints that mutants can smell too. Pool and footprint textures by xcvb (*Blood pools with trails and steps*).
 
 **Alarms**
-- When an NPC spots you, its squadmates within 200 m are alerted. A monster that spots you alerts stalkers within 150 m. Both radii and durations are set in MCM (0 = off).
+- When an NPC spots you, its squadmates within 200 m are alerted. A monster that spots you alerts stalkers within 150 m. Each alarm can be turned off in MCM.
 - No magic squad knowledge: with AlifeTactics, an attack you land unseen only reveals you to the NPCs who can see you or are already fighting you.
 
 **HUD**
 - **Threat indicators:** an arc around the crosshair points at every hostile stalker or monster that is noticing you and fills as their detection rises: white (noticing), amber (searching, or after you without seeing you), red (they see you).
 - **Stealth panel:** status (HIDDEN / SUSPICIOUS / SEARCHING / COMPROMISED), a visibility meter and a noise meter, with a marker showing how loud you can be before the nearest hostile hears you.
-- Detection calms down smoothly once you break line of sight. Size, opacity, position and auto-hide are set in MCM, and the indicators have their own size and opacity. A worn look fits the game; it can be switched off for clean shapes. F8 toggles the noise meter.
+- The detection meter empties about half a second after you break line of sight. Size, opacity, position and auto-hide are set in MCM, and the indicators have their own size and opacity. A worn look fits the game; it can be switched off for clean shapes. F8 toggles the noise meter.
 
 **Stealth actions**
 - **Silent knife takedowns** from behind (crouched, knife, undetected). Quests, loot and statistics count them (*Stealth Kill Detection Fix* compatible).
@@ -76,10 +76,11 @@ A few seconds after a save loads, the mod checks its own files. If another mod r
 - Built to survive destroyed objects, level changes and save/load; configs are DLTX patches, so they cause no file conflicts.
 - A dedicated log, `appdata/logs/stealth_overhaul.log`, records every detection with all its factors, plus alarms, takedowns and performance figures. It is off by default: turn it on in MCM to report a problem and attach it, with the engine log.
 
-**Every mechanic can be turned off in MCM: one section, 52 options.**
+**Every mechanic can be turned off in MCM: one section, 59 options, with Easy, Normal and Hard presets.**
 
 ### Latest updates
 
+- **v5.44:** difficulty presets and darker nights. Choose Easy, Normal or Hard, or turn on Custom balance to set every slider yourself (needed if you had customized them). Enemies usually need two to three times longer to notice you at night, and the same light no longer makes you easier to see than by day. Camouflage now hides you better at night and worse in heavy rain, and the ghillie suit works only on natural ground. The detection meter matches the real detection, and turning NPC night vision off also removes the eye dots and restores headlamps. Presets and fixes by Expand.
 - **v5.43.1:** detection rebalance. Unaware stalkers now need 3.8 times longer to notice you and alerted ones 1.5 times longer, alerted stalkers lose sight of you sooner once you break line of sight, and medium and heavy armour give you away less. New MCM settings for time to notice, movement, night brightness and armour visibility replace Luminosity, Distance and Velocity. Designed by Expand.
 - **v5.43:** clearer stealth HUD and fewer unnecessary NPC alerts. The red indicator now appears only while an enemy can see you; enemies pursuing you without visual contact are shown in amber. Weak detection (adjustable) and enemies engaged with other targets are no longer displayed. Mutant sounds now alert NPCs only within 30 m and for 20 seconds (adjustable), and only hostile mutants trigger alarms. Logging is now disabled by default. Developed with Expand.
 - **v5.42:** bug fixes from a code review: an expired blood trail no longer comes back when you load a save, bloody boots no longer keep an old (bandaged) trail fresh while you stand still, turning body hiding off no longer leaves bodies hidden forever, the detection meter calms down at the right speed, and the log keeps its first lines with *GAMMA Anti-Stutter*. Also: flashlight glare needs the NPC to face you within 25 m, the HUD shows SEARCHING only for dangers that come from you (or of unknown origin), an alarm duration of 0 turns the alarm off, and each monster waits 10 s between alarms.
@@ -151,13 +152,13 @@ Unos segundos después de cargar una partida, el mod comprueba sus propios archi
 - Sangre visible (Modded Exes): se forma un charco donde te quedas sangrando, y al pisar sangre dejas huellas sangrientas que los mutantes también huelen. Texturas de charcos y huellas de xcvb (*Blood pools with trails and steps*).
 
 **Alarmas**
-- Cuando un NPC te ve, sus compañeros de escuadra a menos de 200 m quedan alerta. Un monstruo que te ve alerta a los stalkers a menos de 150 m. Los radios y las duraciones se ajustan en el MCM (0 = desactivado).
+- Cuando un NPC te ve, sus compañeros de escuadra a menos de 200 m quedan alerta. Un monstruo que te ve alerta a los stalkers a menos de 150 m. Cada alarma se puede desactivar en el MCM.
 - Sin conocimiento mágico de la escuadra: con AlifeTactics, un ataque que das sin ser visto solo te delata ante los NPC que te ven o ya combaten contigo.
 
 **HUD**
 - **Indicadores de amenaza:** un arco alrededor de la mira apunta a cada stalker o monstruo hostil que te está notando y se llena según sube su detección: blanco (te nota), ámbar (te busca o te persigue sin verte), rojo (te ve).
 - **Panel de sigilo:** estado (OCULTO / SOSPECHA / BUSCANDO / DESCUBIERTO), un medidor de visibilidad y otro de ruido, con una marca que indica cuánto ruido puedes hacer antes de que te oiga el hostil más cercano.
-- La detección baja de forma suave cuando rompes la línea de visión. El tamaño, la opacidad, la posición y la ocultación automática se ajustan en el MCM, y los indicadores tienen su propio tamaño y opacidad. Un aspecto desgastado lo integra con el juego; se puede desactivar para ver formas limpias. F8 muestra u oculta el medidor de ruido.
+- El medidor de detección se vacía más o menos medio segundo después de romper la línea de visión. El tamaño, la opacidad, la posición y la ocultación automática se ajustan en el MCM, y los indicadores tienen su propio tamaño y opacidad. Un aspecto desgastado lo integra con el juego; se puede desactivar para ver formas limpias. F8 muestra u oculta el medidor de ruido.
 
 **Acciones de sigilo**
 - **Muertes silenciosas con cuchillo** por la espalda (agachado, con cuchillo y sin ser detectado). Las misiones, el saqueo y las estadísticas las cuentan (compatible con *Stealth Kill Detection Fix*).
@@ -171,10 +172,11 @@ Unos segundos después de cargar una partida, el mod comprueba sus propios archi
 - Preparado para objetos destruidos, cambios de nivel y guardar/cargar; las configuraciones son parches DLTX, así que no provocan conflictos de archivos.
 - Un log propio, `appdata/logs/stealth_overhaul.log`, registra cada detección con todos sus factores, además de las alarmas, las muertes silenciosas y datos de rendimiento. Viene desactivado: actívalo en el MCM para informar de un problema y adjúntalo junto con el log del motor.
 
-**Cada mecánica se puede desactivar en el MCM: una sección, 52 opciones.**
+**Cada mecánica se puede desactivar en el MCM: una sección, 59 opciones, con niveles Fácil, Normal y Difícil.**
 
 ### Últimas actualizaciones
 
+- **v5.44:** niveles de dificultad y noches más oscuras. Elige Fácil, Normal o Difícil, o activa Equilibrio personalizado para ajustar cada control (necesario si ya los habías cambiado). De noche los enemigos suelen tardar entre dos y tres veces más en verte, y la misma luz ya no te hace más visible que de día. El camuflaje te oculta mejor de noche y peor con lluvia intensa, y el traje ghillie solo funciona en terreno natural. El medidor de detección refleja la detección real, y al desactivar la visión nocturna de los NPC también desaparecen los puntos de los ojos y vuelven a usar la linterna. Niveles y correcciones de Expand.
 - **v5.43.1:** reequilibrio de la detección. Los stalkers tranquilos tardan ahora 3,8 veces más en verte y los alertados 1,5 veces más, los alertados te pierden de vista antes cuando te cubres, y las armaduras media y pesada te delatan menos. Nuevos ajustes en el MCM para el tiempo de detección, el movimiento, el brillo nocturno y la visibilidad de las armaduras sustituyen a Luminosidad, Distancia y Velocidad. Diseñado por Expand.
 - **v5.43:** HUD de sigilo más claro y menos alertas innecesarias de los NPC. El indicador rojo aparece solo mientras un enemigo puede verte; los que te persiguen sin contacto visual se muestran en ámbar. La detección débil (ajustable) y los enemigos que combaten contra otros objetivos ya no se muestran. Los sonidos de mutantes alertan a los NPC solo a menos de 30 m y durante 20 segundos (ajustable), y solo los mutantes hostiles activan la alarma. El registro viene desactivado por defecto. Desarrollada con Expand.
 - **v5.42:** correcciones de una revisión del código: un rastro de sangre ya caducado no vuelve al cargar una partida, las botas manchadas ya no mantienen fresco un rastro antiguo (y vendado) mientras estás quieto, desactivar la ocultación de cadáveres ya no los deja ocultos para siempre, el medidor de detección baja a la velocidad correcta y el log conserva sus primeras líneas con *GAMMA Anti-Stutter*. Además: la linterna solo deslumbra a un NPC que te mire de frente a 25 m o menos, el HUD solo indica que te buscan ante peligros que vienen de ti (o de origen desconocido), una duración de alarma de 0 la desactiva y cada mutante espera 10 s entre alarmas.
@@ -246,13 +248,13 @@ El changelog completo está en el README incluido con el mod.
 - Видимая кровь (Modded Exes): где вы стоите, истекая кровью, растёт лужа, а наступив в кровь, вы оставляете кровавые следы, которые мутанты тоже чуют. Текстуры луж и следов от xcvb (*Blood pools with trails and steps*).
 
 **Тревога**
-- Когда NPC замечает вас, его товарищи по группе в радиусе 200 м поднимают тревогу. Мутант, заметивший вас, поднимает тревогу у сталкеров в радиусе 150 м. Радиусы и длительность настраиваются в MCM (0 = выключено).
+- Когда NPC замечает вас, его товарищи по группе в радиусе 200 м поднимают тревогу. Мутант, заметивший вас, поднимает тревогу у сталкеров в радиусе 150 м. Каждую тревогу можно отключить в MCM.
 - Без «магического» знания группы: с AlifeTactics незамеченная атака раскрывает вас только тем NPC, которые вас видят или уже с вами сражаются.
 
 **HUD**
 - **Индикаторы угрозы:** дуга вокруг прицела указывает на каждого враждебного сталкера или мутанта, который вас замечает, и заполняется по мере роста обнаружения: белая (замечает), жёлтая (ищет или преследует, не видя вас), красная (видит вас).
 - **Стелс-панель:** статус (СКРЫТ / ПОДОЗРЕНИЕ / ПОИСК / ОБНАРУЖЕН), шкалы заметности и шума с меткой, показывающей, насколько громко можно двигаться, пока ближайший враг вас не услышит.
-- Обнаружение плавно спадает, когда вы прерываете прямую видимость. Размер, прозрачность, положение и автоскрытие настраиваются в MCM, а у индикаторов есть свои размер и прозрачность. Потёртый вид вписывает HUD в игру; его можно выключить и вернуть чистые формы. F8 показывает или скрывает шкалу шума.
+- Шкала обнаружения обнуляется примерно через полсекунды после того, как вы прервали прямую видимость. Размер, прозрачность, положение и автоскрытие настраиваются в MCM, а у индикаторов есть свои размер и прозрачность. Потёртый вид вписывает HUD в игру; его можно выключить и вернуть чистые формы. F8 показывает или скрывает шкалу шума.
 
 **Стелс-действия**
 - **Бесшумные убийства ножом** со спины (присед, нож, вас не заметили). Квесты, лут и статистика их учитывают (совместимо со *Stealth Kill Detection Fix*).
@@ -266,10 +268,11 @@ El changelog completo está en el README incluido con el mod.
 - Устойчив к уничтоженным объектам, смене локаций и сохранению/загрузке; конфиги — это DLTX-патчи, поэтому конфликтов файлов нет.
 - Отдельный лог `appdata/logs/stealth_overhaul.log` записывает каждое обнаружение со всеми его факторами, а также тревоги, бесшумные убийства и данные о производительности. По умолчанию он выключен: включите его в MCM, чтобы сообщить о проблеме, и приложите вместе с логом движка.
 
-**Каждую механику можно отключить в MCM: одна секция, 52 опции.**
+**Каждую механику можно отключить в MCM: одна секция, 59 опций и пресеты «Лёгкий», «Обычный» и «Сложный».**
 
 ### Последние обновления
 
+- **v5.44:** уровни сложности и более тёмные ночи. Выберите «Лёгкий», «Обычный» или «Сложный» либо включите «Свою настройку баланса», чтобы настроить каждый ползунок (это нужно, если вы уже меняли их). Ночью врагам обычно требуется в два-три раза больше времени, чтобы вас заметить, и при одинаковом свете вы больше не заметнее, чем днём. Камуфляж лучше скрывает ночью и хуже в сильный дождь, а костюм «гилли» работает только на естественной поверхности. Шкала обнаружения отражает реальное обнаружение, а отключение ПНВ у NPC убирает и точки у глаз и возвращает налобные фонари. Уровни сложности и исправления — Expand.
 - **v5.43.1:** новый баланс обнаружения. Спокойным сталкерам теперь нужно в 3,8 раза больше времени, чтобы вас заметить, встревоженным — в 1,5 раза больше; встревоженные сталкеры быстрее теряют вас из виду, когда вы уходите в укрытие, а средняя и тяжёлая броня меньше вас выдаёт. Новые настройки MCM для времени обнаружения, движения, яркости ночи и заметности брони заменяют «Освещенность», «Дистанцию» и «Скорость». Автор баланса — Expand.
 - **v5.43:** более понятный HUD скрытности и меньше лишних тревог NPC. Красный индикатор появляется, только пока враг вас видит; преследующие без визуального контакта отмечаются жёлтым. Слабое обнаружение (настраивается) и враги, занятые боем с другими целями, больше не отображаются. Звуки мутантов тревожат NPC только в пределах 30 м и на 20 секунд (настраивается), а тревогу поднимают только враждебные мутанты. Ведение лога по умолчанию отключено. Разработано совместно с Expand.
 - **v5.42:** исправления по итогам проверки кода: истёкший кровавый след больше не возвращается при загрузке сохранения, окровавленные ботинки больше не поддерживают старый (перевязанный) след свежим, пока вы стоите на месте, отключение скрытия тел больше не оставляет их скрытыми навсегда, шкала обнаружения спадает с правильной скоростью, а журнал сохраняет первые строки с *GAMMA Anti-Stutter*. Кроме того: фонарь ослепляет NPC, только если тот смотрит на вас в пределах 25 м, HUD показывает поиск только при опасности, исходящей от вас (или неизвестного происхождения), длительность тревоги 0 отключает её, а каждый мутант выжидает 10 с между тревогами.

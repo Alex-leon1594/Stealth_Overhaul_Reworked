@@ -5,7 +5,6 @@
 -->
 <string_table>
 
-
 	<string id="ui_mcm_stealth_title">
 		<text>Sigilo</text>
 	</string>
@@ -54,54 +53,28 @@
 		<text>Brillo de la noche para los NPC</text>
 	</string>
 	<string id="ui_mcm_stealth_night_light_desc">
-		<text>Lo bien que te ven de noche los NPC y los mutantes (de 21:00 a 4:00). Más bajo = noches más oscuras para ellos, es más difícil verte. No cambia nada en tu pantalla. Sin efecto con el parche de clima de Michiko activado. \n \n Por defecto: 3,5</text>
-	</string>
-
-	<string id="ui_mcm_stealth_armor_light">
-		<text>Visibilidad de la armadura ligera</text>
-	</string>
-	<string id="ui_mcm_stealth_armor_light_desc">
-		<text>Cuántas veces más rápido te detectan de cerca con armadura ligera. El efecto disminuye con la distancia. 1 = sin penalización. \n \n Por defecto: 1,35</text>
-	</string>
-
-	<string id="ui_mcm_stealth_armor_medium">
-		<text>Visibilidad de la armadura media</text>
-	</string>
-	<string id="ui_mcm_stealth_armor_medium_desc">
-		<text>Cuántas veces más rápido te detectan de cerca con armadura media o traje científico. El efecto disminuye con la distancia. 1 = sin penalización. \n \n Por defecto: 1,5</text>
-	</string>
-
-	<string id="ui_mcm_stealth_armor_heavy">
-		<text>Visibilidad de la armadura pesada</text>
-	</string>
-	<string id="ui_mcm_stealth_armor_heavy_desc">
-		<text>Cuántas veces más rápido te detectan de cerca con armadura pesada. El efecto disminuye con la distancia. 1 = sin penalización. \n \n Por defecto: 2,5</text>
+		<text>Lo bien que te ven de noche los NPC y los mutantes (de 21:00 a 4:00). Más bajo = noches más oscuras para ellos, es más difícil verte. Sin visor nocturno, la misma luz nunca es más clara para ellos de noche que de día. No cambia nada en tu pantalla. Sin efecto con el parche de clima de Michiko activado. \n \n Por defecto: 2,25</text>
 	</string>
 
 	<string id="ui_mcm_stealth_weight">
-	<text>Peso</text>
+		<text>Armadura y peso</text>
 	</string>
 	<string id="ui_mcm_stealth_weight_desc">
-	<text>Multiplicador de peso. (Peso que lleva el actor) \n
-	\n Predeterminado: 1,0</text>
+		<text>Cuánto te delatan la armadura y el peso que llevas. Más alto = de cerca te ven antes. El efecto disminuye con la distancia. \n \n Por defecto: 1,0</text>
 	</string>
 
 	<string id="ui_mcm_stealth_crouch">
 	<text>Agacharse</text>
 	</string>
 	<string id="ui_mcm_stealth_crouch_desc">
-		<text>Multiplicador al agacharse. \n \n 
-			Predeterminado: 0,4
-		</text>
+		<text>Parte de la detección que queda al agacharte. Más bajo = te oculta mejor, 1 = sin efecto. \n \n Por defecto: 0,4</text>
 	</string>
 
 	<string id="ui_mcm_stealth_low_crouch">
 		<text>Agacharse al maximo</text>
 	</string>
 	<string id="ui_mcm_stealth_low_crouch_desc">
-		<text>Multiplicador al agacharse al maximo. \n \n 
-			Predeterminado: 0,25
-		</text>
+		<text>Parte de la detección que queda muy agachado. Más bajo = te oculta mejor, 1 = sin efecto. \n \n Por defecto: 0,25</text>
 	</string>
 
 	<string id="ui_mcm_stealth_icon">
@@ -110,7 +83,6 @@
 	<string id="ui_mcm_stealth_icon_desc">
 		<text>Muestra el panel de sigilo: línea de estado (oculto / sospecha / buscando / descubierto), medidor de visibilidad (cuánta luz te da; ámbar con la linterna encendida) y medidor de ruido.</text>
 	</string>
-
 
 	<string id="ui_mcm_stealth_icon_x">
 		<text>Posición X del panel</text>
@@ -126,10 +98,10 @@
 	</string>
 
 	<string id="ui_mcm_stealth_nvg_sight">
-		<text>Visibilidad nocturna</text>
+		<text>Potencia de la visión nocturna de los NPC</text>
 	</string>
 	<string id="ui_mcm_stealth_nvg_sight_desc">
-		<text>Visión nocturna de los NPC con visor nocturno (stalkers de rango alto, marcados de noche con un punto visible). 1 = ven igual que los NPC sin visor; cuanto más alto, mejor te ven en la oscuridad. Los valores por debajo de 1 cuentan como 1; "0" desactiva el sistema. \n \n Por defecto: 1,3</text>
+		<text>Lo bien que ven de noche los NPC con visor nocturno (stalkers de rango alto, marcados con un punto visible). 1 = como los NPC sin visor, más alto = te ven mejor en la oscuridad. Requiere "Vision nocturna de los NPC"; sin efecto con el parche de clima de Michiko activado. \n \n Por defecto: 1,3</text>
 	</string>
 
 	<string id="ui_mcm_stealth_npc_flash">
@@ -210,7 +182,7 @@
 		<text>Radio de ruido</text>
 	</string>
 	<string id="ui_mcm_stealth_noise_scale_desc">
-		<text>Multiplicador global para el radio de ruido de los pasos. Un valor mas alto hace que sea mas facil oirte.</text>
+		<text>Multiplicador global del radio de ruido de los pasos. Más alto = es más fácil oírte. Sin efecto en los stalkers hostiles mientras AlifeTactics gestione el ruido de movimiento. \n \n Por defecto: 1,0</text>
 	</string>
 
 	<string id="ui_mcm_stealth_noise_handoff">
@@ -236,7 +208,7 @@
 		<text>Duración del rastro de sangre (s)</text>
 	</string>
 	<string id="ui_mcm_stealth_scent_trail_time_desc">
-		<text>Cuántos segundos conserva su olor cada punto del rastro de sangre (menos con lluvia).</text>
+		<text>Cuántos segundos conserva su olor cada punto del rastro de sangre (menos con lluvia). \n \n Por defecto: 90</text>
 	</string>
 	<string id="ui_mcm_stealth_scent_trail_warn">
 		<text>Aviso de rastro de sangre</text>
@@ -282,7 +254,7 @@
 		<text>Vision nocturna de los NPC</text>
 	</string>
 	<string id="ui_mcm_stealth_npc_nvg_desc">
-		<text>Los NPC equipados con dispositivos de vision nocturna ven mejor por la noche.</text>
+		<text>Algunos stalkers de rango alto tienen visor nocturno: de noche ven mejor, apagan la linterna y llevan un punto visible en los ojos. Desactivado: visión normal, sin puntos, linternas como siempre.</text>
 	</string>
 
 	<string id="ui_mcm_stealth_takedown">
@@ -333,25 +305,18 @@
 		<text>En el juego base solo el líder del escuadrón te pide que guardes el arma. Con esta opción, cualquier miembro neutral cerca de ti también reacciona (levanta el arma y te avisa) mientras lleves un arma en las manos, hasta que la bajes o la guardes. Solo habla un NPC por hoguera, sea cual sea su escuadrón; los demás levantan el arma en silencio. De cerca siguen apuntándote en vez de darse la vuelta. Como en el juego base, se ignoran los amigos, los escuadrones con los que ya hablaste y el arma bajada.</text>
 	</string>
 
-	<string id="ui_mcm_stealth_monster_alarm_radius">
-		<text>Radio de alarma de monstruos</text>
-	</string>
-	<string id="ui_mcm_stealth_monster_alarm_radius_desc">
-		<text>Cuando un mutante hostil te ve, alerta a los stalkers hostiles dentro de este radio que lo ven o están a menos de 30 m de él (como máximo una vez cada 10 segundos por mutante). "0" desactiva esta alarma.</text>
-	</string>
-
 	<string id="ui_mcm_stealth_monster_alarm_dur">
-		<text>Duracion de la alarma de monstruos</text>
+		<text>Duración de la alarma de mutantes (ms)</text>
 	</string>
 	<string id="ui_mcm_stealth_monster_alarm_dur_desc">
-		<text>Cuanto dura el impulso de alarma que reciben los stalkers avisados por un monstruo.</text>
+		<text>Durante cuántos milisegundos te descubren más rápido los stalkers alertados por un mutante. Requiere "Alarma de mutantes". \n \n Por defecto: 4000</text>
 	</string>
 
 	<string id="ui_mcm_stealth_view_range">
 		<text>Alcance de vista de NPC normales</text>
 	</string>
 	<string id="ui_mcm_stealth_view_range_desc">
-		<text>Más allá de esta distancia (metros) los NPC normales ya no pueden descubrirte: solo los francotiradores en su puesto y, si se activa abajo, los NPC con un arma con mira. Los NPC que ya te combaten, que un compañero alertó o que te vieron en el último minuto conservan su alcance completo. "0" desactiva el límite (todos ven hasta 160 m).</text>
+		<text>Más allá de esta distancia (metros) los NPC normales ya no pueden descubrirte: solo los francotiradores en su puesto y, si se activa abajo, los NPC con un arma con mira. Los NPC que ya te combaten, que un compañero alertó o que te vieron en el último minuto conservan su alcance completo. \n \n Por defecto: 80</text>
 	</string>
 	<string id="ui_mcm_stealth_long_sight_scoped">
 		<text>Las armas con mira ven lejos</text>
@@ -360,12 +325,6 @@
 		<text>Los NPC con un arma con mira (montada o integrada) pueden descubrirte más allá del alcance normal, como los francotiradores.</text>
 	</string>
 
-	<string id="ui_mcm_stealth_fog_vision">
-		<text>La niebla te oculta</text>
-	</string>
-	<string id="ui_mcm_stealth_fog_vision_desc">
-		<text>La niebla del clima hace que los NPC tarden más en descubrir a cualquiera, más cuanto más lejos, según la distancia de niebla actual. Con niebla densa, a 80 m te descubren a un 60 % de la velocidad y a 120 m a un 30 %; en un día despejado el efecto es pequeño. "0" lo desactiva; bajo tierra no tiene efecto.</text>
-	</string>
 	<string id="ui_mcm_stealth_rank_perception">
 		<text>La experiencia afecta a la percepción</text>
 	</string>
@@ -383,18 +342,11 @@
 		<text>Stealth Overhaul Reworked: otro mod sustituye sus textos (ui_st_stealth.xml) y las opciones nuevas de MCM aparecen sin traducir. Pon Stealth Overhaul Reworked por debajo de los paquetes de traducción en la lista de MO2 (más prioridad).</text>
 	</string>
 
-	<string id="ui_mcm_stealth_squad_alert_range">
-		<text>Radio de alerta de escuadron</text>
-	</string>
-	<string id="ui_mcm_stealth_squad_alert_range_desc">
-		<text>Cuando un NPC te ve, sus companeros de escuadron dentro de este radio reciben un impulso de deteccion. "0" desactiva esta alerta.</text>
-	</string>
-
 	<string id="ui_mcm_stealth_squad_alert_dur">
-		<text>Duracion de la alerta de escuadron</text>
+		<text>Duración de la alarma de escuadrón (ms)</text>
 	</string>
 	<string id="ui_mcm_stealth_squad_alert_dur_desc">
-		<text>Cuanto dura el impulso de deteccion que reciben los companeros de escuadron.</text>
+		<text>Durante cuántos milisegundos te descubren más rápido los compañeros del stalker que te vio. Requiere "Alarma de escuadrón". \n \n Por defecto: 3000</text>
 	</string>
 
 	<string id="ui_mcm_stealth_at_disclosure_gate">
@@ -475,6 +427,49 @@
 	</string>
 	<string id="ui_st_stealth_hud_compromised">
 		<text>DESCUBIERTO</text>
+	</string>
+
+	<string id="ui_mcm_stealth_balance_title">
+		<text>Equilibrio</text>
+	</string>
+	<string id="ui_mcm_stealth_balance">
+		<text>Preajuste de equilibrio</text>
+	</string>
+	<string id="ui_mcm_stealth_balance_desc">
+		<text>Lo difícil que es pasar desapercibido. Fácil: los NPC y los mutantes tardan 1,5 veces más en verte, te olvidan antes, ven y oyen menos lejos y las alarmas son más cortas. Normal: el equilibrio previsto. Difícil: te ven unas 1,4 veces más rápido, te recuerdan más tiempo, ven y oyen más lejos y las alarmas duran más. El ruido de los pasos no cambia mientras lo gestione AlifeTactics.</text>
+	</string>
+	<string id="ui_mcm_stealth_custom_balance">
+		<text>Equilibrio personalizado</text>
+	</string>
+	<string id="ui_mcm_stealth_custom_balance_desc">
+		<text>Desactivado: decide el preajuste. Activado: se muestran los controles deslizantes y deciden ellos.</text>
+	</string>
+	<string id="ui_mcm_stealth_fog">
+		<text>La niebla te oculta</text>
+	</string>
+	<string id="ui_mcm_stealth_fog_desc">
+		<text>La niebla del clima hace que los NPC tarden más en descubrir a cualquiera, más cuanto más lejos, según la distancia de niebla actual. Con niebla densa, a 80 m te descubren a un 60 % de la velocidad y a 120 m a un 30 %; en un día despejado el efecto es pequeño. Bajo tierra no tiene efecto.</text>
+	</string>
+	<string id="ui_mcm_stealth_squad_alarm">
+		<text>Alarma de escuadrón</text>
+	</string>
+	<string id="ui_mcm_stealth_squad_alarm_desc">
+		<text>Cuando un stalker te ve, sus compañeros de escuadrón a menos de 200 m te descubren más rápido durante unos segundos.</text>
+	</string>
+	<string id="ui_mcm_stealth_monster_alarm">
+		<text>Alarma de mutantes</text>
+	</string>
+	<string id="ui_mcm_stealth_monster_alarm_desc">
+		<text>Cuando un mutante hostil te ve, alerta a los stalkers hostiles a menos de 150 m que lo ven o están a menos de 30 m de él (como máximo una vez cada 10 segundos por mutante).</text>
+	</string>
+	<string id="ui_mcm_lst_stealth_easy">
+		<text>Fácil</text>
+	</string>
+	<string id="ui_mcm_lst_stealth_normal">
+		<text>Normal</text>
+	</string>
+	<string id="ui_mcm_lst_stealth_hard">
+		<text>Difícil</text>
 	</string>
 
 </string_table>

@@ -1,4 +1,4 @@
-# Stealth_Overhaul_Reworked_v5.43.1
+# Stealth_Overhaul_Reworked_v5.44
 
 Complete stealth overhaul for **STALKER Anomaly** (GAMMA-compatible).
 Based on the classic addon **«Stealth 2.0.1»** (by xcvb), extended with a full package of new stealth mechanics: view range and fog, footstep noise, a new stealth HUD, silent takedowns and a redesigned detection formula.
@@ -17,7 +17,7 @@ Based on the classic addon **«Stealth 2.0.1»** (by xcvb), extended with a full
   - Ordinary NPCs cannot spot you beyond `view_range` (default 80 m; detection fades out between 68 and 80 m).
   - **Snipers on their post** (`camper` scheme with `sniper = true`) and NPCs carrying a **scoped weapon** (`long_sight_scoped`) keep the full 160 m. Snipers on post also detect 1.3x faster.
   - NPCs already engaged with you (fighting you, alarmed by a squadmate, or who saw you in the last minute) are not limited.
-  - **Fog** follows the live weather's `fog_distance`: `1 − fog_vision × (d / fog_distance)^1.5`. In thick fog (150 m) a target keeps 86% at 40 m, 61% at 80 m and 28% at 120 m; on a clear day almost nothing changes. No effect underground.
+  - **Fog** follows the live weather's `fog_distance`: `1 − (d / fog_distance)^1.5` (MCM `fog`). In thick fog (150 m) a target keeps 86% at 40 m, 61% at 80 m and 28% at 120 m; on a clear day almost nothing changes. No effect underground.
   - **Rank** (`rank_perception`): novice 0.85x, trainee 0.9x, experienced 0.95x, professional 1.0x, veteran 1.05x, expert 1.1x, master 1.15x, legend 1.2x.
   - Fog and rank apply to every stalker observer, so NPCs also lose each other in fog.
 - **Footstep noise system** (`stealth_noise.script`)
@@ -29,24 +29,24 @@ Based on the classic addon **«Stealth 2.0.1»** (by xcvb), extended with a full
   - Dropping items makes noise (10 m) when they actually land on the ground.
   - With AlifeTactics installed (`noise_handoff`, default ON), hostile footstep alerts are left to AT and the noise meter shows AT's own radius (5 m per step, sprint ×1.6, crouched movement silent, surface and rain factors).
 - **Squad alarm propagation** (`visual_memory_manager.script`)
-  - When an NPC spots you, nearby squad members (within 200 m, MCM `squad_alert_range`) get an alarm boost (×1.6 detection, MCM `squad_alert_dur`).
-  - Hostile monsters that see you alarm the hostile stalkers around them (MCM `monster_alarm_radius`, default 150 m; MCM `monster_alarm_dur`) who see the monster or are within 30 m of it. Both radii/durations are configurable live — set to 0 to disable.
+  - When an NPC spots you, nearby squad members (within 200 m) get an alarm boost (×1.6 detection, MCM `squad_alarm` and `squad_alert_dur`).
+  - Hostile monsters that see you alarm the hostile stalkers around them within 150 m who see the monster or are within 30 m of it (MCM `monster_alarm` and `monster_alarm_dur`).
 - **NPC muzzle flashes** (ported from *NPC's can't see through foliage 1.8.2*)
   - NPCs that fire a non-silenced weapon become highly visible for 0.2 s (×7 detection) — you can spot shooters in the dark.
 - **Terrain-dependent camouflage** (ported from *NPC's can't see through foliage 1.8.2*)
-  - Ghillie outfits only grant their camo bonus on natural terrain (earth, dirt, grass, bush), tracked via the `actor_on_footstep` callback.
+  - Ghillie outfits only grant their camo bonus on natural terrain (earth, dirt, grass, bush), tracked via the `actor_on_footstep` callback. Camouflage works while you stand still, 30 m or more away; it hides you better at night, and heavy rain washes out up to half of it.
 - **Dynamic campfire lighting** (`visual_memory_manager.script`, ported from *NPC's can't see through foliage 1.8.2*)
   - NPCs/monsters standing within 7 m of a burning campfire get +0.4 luminosity — targets near fires are easier to spot (no longer a static constant).
 - **Stealth HUD** (`stealth_hud.script`, fed by the detection model in `stealth_ui.script`)
   - **Threat indicators:** an arc on a ring around the crosshair for every hostile NPC or monster that is noticing you, pointing towards them. The arc fills from its centre outwards as their detection rises — white (noticing) → amber (searching: alarm, investigating a noise, or after you without seeing you) → red (they see you, with a pulse when it happens). Detection below `hud_notice_min` and enemies busy fighting someone else are not shown until they see you. Up to 8 at once, most urgent first; closer threats draw stronger.
   - **Stealth panel:** status line (HIDDEN / SUSPICIOUS / SEARCHING / COMPROMISED, with hysteresis so it never flickers), a segmented **visibility** meter (how lit you are; amber while your torch is on) and a segmented **noise** meter that pulses with every footstep.
   - **Hearing marker:** a small marker under the noise meter sits at the distance of the nearest hostile. When your noise reaches it, that NPC hears you (meter turns amber; red when you are close enough for a high alert) — the same thresholds the noise system uses.
-  - Detection is not persistent: it calms down along a smooth exponential curve (roughly halved every 2.5 s after losing sight). Companions and friendly squads never appear.
+  - The meter follows the real detection: it adds up while an enemy has a line of sight to you and empties about half a second after it breaks, because the enemy starts again from zero. While a stalker only looks to the side it holds for up to 5 seconds: he picks up where he left off. Companions and friendly squads never appear.
   - MCM: panel on/off (`icon`), indicators on/off (`hud_indicators`), size (`hud_scale`), opacity (`hud_opacity`), threat indicator size and opacity on their own (`hud_ind_scale`, `hud_ind_opacity`), worn or clean textures (`hud_worn`), auto-hide when calm (`hud_autohide`), position (`icon_x` / `icon_y`). The noise meter can be hidden (`noise_bar`) or toggled in-game with `noise_bar_key` (default F8).
   - Correct proportions on 4:3, 16:9 and 21:9 (sizes are aspect-corrected at runtime).
 - **NPC NVG system** (`stealth_nvg.script`, ported from *Stealth 2.31*)
   - Higher-rank stalkers may own NVGs (experienced/professional 20%, veteran/expert 50%, master 85%, legend 100%) — at night they show a **visible red dot** at the eye and **turn off their headlamp**.
-  - NPCs that own NVGs see better at night (`nvg_sight` multiplier; values below 1 count as 1, so they never see worse than NPCs without NVGs); toggle with `npc_nvg`, disable entirely with `nvg_sight = 0`.
+  - NPCs that own NVGs see better at night (`nvg_sight` multiplier). Turning `npc_nvg` off also removes the dots and gives them their headlamps back.
 - **Night vision & light interactions**
   - NPC night adaptation: in dark zones, NPCs coming from bright areas take a moment to adjust (×0.6 detection).
   - Your own flashlight pointed at the face of an NPC within 25 m blinds them (×0.55) and marks them as suspicious.
@@ -96,21 +96,10 @@ Based on the classic addon **«Stealth 2.0.1»** (by xcvb), extended with a full
 
 | Option | Default | Description |
 |---|---|---|
-| `memory` | 1.0 | How fast NPCs forget you after losing sight |
-| `notice_time_free` | 1.0 | Time unaware stalkers need to notice you (0.25–4; 2 = twice as long) |
-| `notice_time_alert` | 1.0 | Time alerted stalkers need to notice you (0.25–4). At the same value they are always faster than unaware ones |
-| `notice_time_mutant` | 1.0 | Time mutants need to notice you by sight (0.25–4) |
-| `movement` | 1.0 | How much your speed gives you away (0–3; 0 = moving makes no difference) |
-| `night_light` | 3.5 | How well NPCs and mutants see you at night (1–4; lower = darker nights for them). No effect with `michiko_patch` |
-| `armor_light` | 1.35 | Detection multiplier in light armour, up close (1–5; 1 = no penalty) |
-| `armor_medium` | 1.5 | Same, medium armour and science suits |
-| `armor_heavy` | 2.5 | Same, heavy armour |
-| `weight` | 1.0 | Effect of carried weight on detection |
-| `crouch` | 0.4 | Detection multiplier while crouched |
-| `low_crouch` | 0.25 | Detection multiplier while crouched + slow movement |
-| `view_range` | 80 | Metres: beyond this only snipers on post and scoped weapons can spot you (0 = off) |
+| `balance` | Normal | Balance preset: Easy, Normal or Hard (values below) |
+| `custom_balance` | OFF | On: the balance sliders are shown and decide instead of the preset |
 | `long_sight_scoped` | ON | NPCs carrying a scoped weapon see as far as snipers |
-| `fog_vision` | 1.0 | Strength of weather fog on NPC vision, following the live fog distance (0 = off) |
+| `fog` | ON | Weather fog limits NPC vision, following the live fog distance |
 | `rank_perception` | ON | Experienced NPCs notice you sooner (novice 0.85x … legend 1.2x) |
 | `icon` | ON | Show the stealth panel (status, visibility and noise meters) |
 | `hud_indicators` | ON | Directional threat indicators around the crosshair |
@@ -123,7 +112,6 @@ Based on the classic addon **«Stealth 2.0.1»** (by xcvb), extended with a full
 | `hud_autohide` | OFF | Fade the panel out while you are hidden and no hostile is within 60 m |
 | `icon_x` | 840 | Panel X position (left edge, 0–1000) |
 | `icon_y` | 650 | Panel Y position (top edge, 0–768) |
-| `nvg_sight` | 1.3 | Night-vision multiplier for NPCs that own NVGs (0–3; below 1 counts as 1, 0 disables the NVG system) |
 | `npc_flash` | OFF | NPCs that see another NPC's active flashlight from afar get a brief vision boost. Adds immersion; off by default due to potential FPS impact on dense maps |
 | `michiko_patch` | OFF | Alternative (harsher) night-time luminosity curve |
 | `debugx` | OFF | Debug printing for the target NPC under your crosshair |
@@ -133,29 +121,45 @@ Based on the classic addon **«Stealth 2.0.1»** (by xcvb), extended with a full
 | `noise` | ON | Enable the footstep noise system |
 | `noise_bar` | ON | Show the blue noise-level bar under the HUD icon (hide it without disabling the noise system) |
 | `noise_bar_key` | F8 | Hotkey to toggle the noise bar in-game (0 = unbound, set in MCM) |
-| `noise_scale` | 1.0 | Global noise radius multiplier (0.5–3) |
 | `noise_handoff` | ON | Delegate hostile footstep alerts to AlifeTactics when installed (no double alerting); the noise meter then shows AT's radius |
 | `scent` | ON | Mutants smell your blood |
 | `scent_trail` | ON | Hostile mutants follow your blood trail (needs `scent`) |
-| `scent_trail_time` | 90 | Seconds each point of the blood trail keeps its scent (30–300, shorter in the rain) |
 | `scent_trail_warn` | ON | Message when a mutant or a pack picks up your blood trail (at most once a minute) |
 | `scent_trail_sound` | ON | The mutant that picks up your trail growls |
 | `blood_decals` | ON | Blood pools and bloody footprints (needs the Modded Exes) |
 | `glare` | ON | Flashlight blindness / backlight glare |
 | `adaptation` | ON | NPC eyes adapt between light and dark zones |
 | `community` | ON | Faction-specific perception |
-| `npc_nvg` | ON | NPCs with active NVGs see better at night |
+| `npc_nvg` | ON | Some higher-rank stalkers own NVGs: they see better at night, switch their headlamp off and show a dot at the eyes. Off: none of the three |
 | `takedown` | ON | Enable silent knife takedowns |
 | `hide_corpse` | ON | Enable body hiding (crouch, face the body, hold the hide key 3 s). Turned off, hidden bodies count as normal ones again; turned back on, they are hidden again |
 | `hide_corpse_key` | K | Key to hold to hide a body (0 = unbound, set in MCM) |
 | `squad_weapon_warn` | ON | Every neutral squad member near you tells you to put your weapon away, not only the leader (vanilla). One voice per campfire, whatever their squad; up close they keep aiming at you instead of turning away |
-| `monster_alarm_radius` | 150 m | Radius: hostile monsters that spot you alarm the stalkers who see them or are within 30 m of them (0 = disabled, 0–300) |
-| `monster_alarm_dur` | 4 s | Duration of the monster alarm boost (0–10 s) |
-| `mutant_sound_dist` | 30 m | NPCs go on alert when they hear a hostile mutant within this distance (0 = never, 70 = no extra limit) |
-| `mutant_sound_time` | 20 s | How long they stay on alert after its last sound (5–75, 75 = no extra limit) |
-| `squad_alert_range` | 200 m | Radius: squadmates of a spotting NPC get an alert boost (0 = disabled, 0–500) |
-| `squad_alert_dur` | 3 s | Duration of the squad alert boost (0–10 s) |
+| `squad_alarm` | ON | When a stalker spots you, squadmates within 200 m notice you faster for a few seconds |
+| `monster_alarm` | ON | Hostile mutants that spot you alarm the stalkers within 150 m who see them or are within 30 m of them |
 | `at_disclosure_gate` | ON | When AlifeTactics is installed: squadmates only learn your position after an attack if they see you or are already fighting you (no "magic" squad-wide reveal) |
+
+**Balance values.** The preset decides them; to change one, turn on `custom_balance`. The sight, memory, night-vision and alarm values apply only when you are the target, so they do not change how NPCs detect each other.
+
+| Slider | Easy | Normal | Hard | Description |
+|---|---|---|---|---|
+| `notice_time_free` | 1.5 | 1.0 | 0.7 | Time unaware stalkers need to notice you (0.25–4; 2 = twice as long) |
+| `notice_time_alert` | 1.5 | 1.0 | 0.7 | Time alerted stalkers need to notice you (0.25–4). At the same value they are always faster than unaware ones |
+| `notice_time_mutant` | 1.5 | 1.0 | 0.7 | Time mutants need to notice you by sight (0.25–4) |
+| `memory` | 0.5 | 1.0 | 2.0 | How long NPCs remember you after losing sight (0.1–3) |
+| `view_range` | 60 | 80 | 110 | Metres: beyond this only snipers on post and scoped weapons can spot you (40–160) |
+| `night_light` | 2.25 | 2.25 | 2.25 | How well NPCs and mutants see you at night (1–4; lower = darker nights for them). Without NVGs, the same light is never brighter for them than by day. No effect with `michiko_patch` |
+| `nvg_sight` | 1.1 | 1.3 | 1.6 | Night-vision multiplier for NPCs that own NVGs (1–3; needs `npc_nvg`) |
+| `movement` | 1.0 | 1.0 | 1.0 | How much your speed gives you away (0–3; 0 = moving makes no difference) |
+| `weight` | 0.8 | 1.0 | 1.25 | How much worn armour and carried weight give you away, up close (0.1–3) |
+| `crouch` | 0.4 | 0.4 | 0.4 | Detection multiplier while crouched (lower = hides you better) |
+| `low_crouch` | 0.25 | 0.25 | 0.25 | Detection multiplier while crouched + slow movement |
+| `noise_scale` | 0.75 | 1.0 | 1.3 | Global noise radius multiplier (0.5–3). No effect on footsteps while AlifeTactics handles them |
+| `scent_trail_time` | 60 s | 90 s | 150 s | How long each point of the blood trail keeps its scent (30–300, shorter in the rain) |
+| `squad_alert_dur` | 2 s | 3 s | 6 s | Duration of the squad alarm (0.5–10 s; needs `squad_alarm`) |
+| `monster_alarm_dur` | 2 s | 4 s | 8 s | Duration of the mutant alarm (0.5–10 s; needs `monster_alarm`) |
+| `mutant_sound_dist` | 30 m | 30 m | 30 m | NPCs go on alert when they hear a hostile mutant within this distance (0 = never, 70 = no extra limit) |
+| `mutant_sound_time` | 20 s | 20 s | 20 s | How long they stay on alert after its last sound (5–75, 75 = no extra limit) |
 
 ## Files
 
@@ -263,11 +267,42 @@ The log and the STATS block are off by default. When reporting a problem, turn o
 
 ## Balance tuning tips
 
-- **Too hard to sneak?** Raise the "Time to notice" options, lower `night_light`, `noise_scale` or the `crouch` values, or disable `npc_nvg` / `community` in MCM.
-- **Too easy?** Lower the "Time to notice" options, set `noise_scale` to 1.5–2 or raise the `crouch` values.
+- **Too hard to sneak?** Choose the Easy preset, or disable `npc_nvg` / `community` in MCM. For finer control turn on `custom_balance`, then raise the "Time to notice" options or lower `night_light`, `noise_scale` or the `crouch` values.
+- **Too easy?** Choose the Hard preset, or turn on `custom_balance`, lower the "Time to notice" options, set `noise_scale` to 1.5–2 or raise the `crouch` values.
 - Outfit noise stats are read from the `noise_k` line in the outfit section (add it to any outfit to make it quieter/louder).
 
 ## Changelog
+
+### 2026-12-24 — v5.44: Patch Notes
+
+This update adds difficulty presets, makes nights darker for your enemies and fixes camouflage and the detection meter.
+
+#### Gameplay
+- Reduced how well NPCs and mutants see you at night (21:00 to 4:00). Night brightness is now 2.25 instead of 3.5, so they usually need two to three times longer to notice you at night. Daytime detection is unchanged.
+- Fixed an issue where the same light made you easier to see at night than by day.
+- Fixed camouflage working the wrong way round: it now hides you better at night, and heavy rain washes out up to half of it.
+- Fixed the ghillie suit camouflaging you on any surface. It now works only on natural ground: earth, grass and bushes.
+
+#### HUD & Interface
+- Changed the detection meter to match the real detection. It fills steadily while an enemy has a line of sight to you and empties about half a second after you break it. If a stalker only looks to the side, it holds for up to 5 seconds. Previously, it faded while the enemy was still noticing you, so you could be spotted before it was full.
+
+#### AI
+- Fixed "NPC night vision" not turning off completely. Switching it off now also removes the dots at the eyes and gives those stalkers their headlamps back.
+- Limited "Memory", "Strength of NPC night vision" and the alarm durations to how enemies detect you. They no longer affect fights between NPCs.
+
+#### Settings
+- Added balance presets: Easy, Normal and Hard. Normal is the default.
+  - Easy: enemies need 1.5 times longer to notice you, normal sight range drops from 80 to 60 m, your footsteps carry 25% less far, and alarms and blood trails fade sooner.
+  - Hard: enemies notice you about 1.4 times faster, normal sight range rises from 80 to 110 m, your footsteps carry 30% farther, and alarms and blood trails last longer.
+  - Footstep noise does not change while AlifeTactics handles it.
+- Added "Custom balance", which shows the balance sliders and uses them instead of the preset.
+- **If you had customized the balance sliders, turn on "Custom balance" to use your values again.** A night brightness left at the old default of 3.5 changes to 2.25.
+- Changed "Normal NPC sight range" to go from 40 to 160 m. The old value 0 (no limit) becomes 160.
+- Replaced the fog strength slider and the alarm ranges with on/off switches: "Fog hides you", "Squad alarm" and "Mutant alarm". The ranges are fixed at 200 m for squads and 150 m for mutants. If you had turned any of them off, it stays off.
+- Removed the three armour visibility sliders. Armour keeps its default values, and "Armour and weight" now controls the overall effect.
+
+#### Credits
+- Special thanks to Expand for designing the presets and the fixes in this update.
 
 ### 2026-12-22 — v5.43.1: Patch Notes
 

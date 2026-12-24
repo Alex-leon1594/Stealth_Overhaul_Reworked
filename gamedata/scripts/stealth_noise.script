@@ -223,6 +223,7 @@ function investigate(npc, pos, alert_lvl)
 	end
 end
 
+local NPC_ALARM_MS = 4000       -- Fixed: the MCM duration is about the player
 local ALARM_NEAR_SQR = 30 * 30  -- Within 30 m of the monster a stalker needs no sight of it
 
 function alarm_nearby(obj, radius, dur)
@@ -239,6 +240,7 @@ function alarm_nearby(obj, radius, dur)
 			local d2 = obj:position():distance_to_sqr(npc:position())
 			if d2 < r2 and (d2 < ALARM_NEAR_SQR or npc:see(obj)) then  -- Within alarm radius, and close to it or seeing it
 				visual_memory_manager.alarm_boost[id] = tg + dur  -- Boost their detection accumulation for the duration
+				visual_memory_manager.alarm_boost_npc[id] = tg + NPC_ALARM_MS  -- Same, when they look at another NPC
 				suspect(npc, dur + 1000)             -- Mark them suspect a bit longer
 				investigate(npc, obj:position(), 2)  -- Send them to investigate at high alert
 				stealth_log.count("monster_alarms")

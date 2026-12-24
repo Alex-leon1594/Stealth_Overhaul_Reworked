@@ -5,22 +5,50 @@
 
 STEALTH_REWORKED = true  -- Marker checked by stealth_compat.script (this file is Stealth Overhaul Reworked's own)
 
+-- Balance values of each preset (Expand). While "Custom balance" is off, the chosen preset decides and the
+-- saved sliders are not read.
+presets = {
+	normal = {
+		memory = 1,               -- How long NPCs remember the actor after losing sight
+		notice_time_free = 1,     -- Unaware stalkers: time they need to notice the player (2 = twice as long)
+		notice_time_alert = 1,    -- Alerted stalkers: same
+		notice_time_mutant = 1,   -- Mutants: same
+		movement = 1,             -- Effect of the player's speed on detection (0 = as if standing still)
+		night_light = 2.25,       -- Night brightness for NPCs and mutants (never above the same light by day)
+		nvg_sight = 1.3,          -- Night-vision multiplier for NPCs that own NVGs
+		weight = 1,               -- Effect of armour and carried weight on detection
+		crouch = 0.4,             -- Detection multiplier while crouched
+		low_crouch = 0.25,        -- Detection multiplier while crouched + moving slowly
+		view_range = 80,          -- Metres: beyond this only snipers / scoped weapons can spot you
+		noise_scale = 1,          -- Global noise radius multiplier
+		scent_trail_time = 90,    -- Seconds a blood trail keeps its scent
+		squad_alert_dur = 3000,   -- Duration (ms) of the squad alarm boost
+		monster_alarm_dur = 4000, -- Duration (ms) of the mutant alarm boost
+		mutant_sound_dist = 30,   -- Metres: mutant sounds from farther away alert no NPC (0 = never, 70 = no extra limit)
+		mutant_sound_time = 20,   -- Seconds an NPC stays alert after a mutant's last sound (75 = no extra limit)
+	},
+	easy = {
+		memory = 0.5, notice_time_free = 1.5, notice_time_alert = 1.5, notice_time_mutant = 1.5, nvg_sight = 1.1, weight = 0.8,
+		view_range = 60, noise_scale = 0.75, scent_trail_time = 60, squad_alert_dur = 2000, monster_alarm_dur = 2000,
+	},
+	hard = {
+		memory = 2, notice_time_free = 0.7, notice_time_alert = 0.7, notice_time_mutant = 0.7, nvg_sight = 1.6, weight = 1.25,
+		view_range = 110, noise_scale = 1.3, scent_trail_time = 150, squad_alert_dur = 6000, monster_alarm_dur = 8000,
+	},
+}
+for k, v in pairs(presets.normal) do  -- The other values are the same in every preset
+	if presets.easy[k] == nil then presets.easy[k] = v end
+	if presets.hard[k] == nil then presets.hard[k] = v end
+end
+
+-- Sliders where 0 once meant "off" (now a switch): a smaller saved value is an old one, Normal applies
+local slider_min = { nvg_sight = 1, view_range = 40, squad_alert_dur = 500, monster_alarm_dur = 500 }
+
 local defaults = {          -- Fallback values used when MCM is not installed
-	["memory"] = 1,         -- How fast NPCs forget the actor after losing sight
-	["notice_time_free"] = 1,    -- Unaware stalkers: time they need to notice the player (2 = twice as long)
-	["notice_time_alert"] = 1,   -- Alerted stalkers: same
-	["notice_time_mutant"] = 1,  -- Mutants: same
-	["movement"] = 1,       -- Effect of the player's speed on detection (0 = as if standing still)
-	["night_light"] = 3.5,  -- Night brightness for NPCs and mutants looking at the player (higher = they see better)
-	["armor_light"] = 1.35, -- Detection multiplier: light armour
-	["armor_medium"] = 1.5, -- Detection multiplier: medium armour and science suits
-	["armor_heavy"] = 2.5,  -- Detection multiplier: heavy armour
-	["weight"] = 1,         -- Effect of carried weight on detection
-	["crouch"] = 0.4,       -- Detection multiplier while crouched
-	["low_crouch"] = 0.25,  -- Detection multiplier while crouched + moving slowly
-	["view_range"] = 80,    -- Metres: beyond this only snipers / scoped weapons can spot you (0 = off)
+	["balance"] = "normal", -- Balance preset: easy, normal, hard
+	["custom_balance"] = false,  -- The sliders decide instead of the preset
 	["long_sight_scoped"] = true,  -- NPCs carrying a scoped weapon count as long-sight (like snipers)
-	["fog_vision"] = 1,     -- Strength of weather fog on NPC vision (0 = off)
+	["fog"] = true,         -- Weather fog limits NPC vision
 	["rank_perception"] = true,  -- Experienced NPCs notice you sooner (novice 0.85x ... legend 1.2x)
 	["icon"] = true,        -- Show the stealth panel (status, visibility and noise meters)
 	["hud_indicators"] = true,  -- Directional threat indicators around the crosshair
@@ -38,16 +66,13 @@ local defaults = {          -- Fallback values used when MCM is not installed
 	["logging"] = false,    -- Write the dedicated log file (logs/stealth_overhaul.log)
 	["log_stats"] = false,  -- Periodic STATS telemetry block in the log (FPS, vision hook, detection, events)
 	["log_stats_interval"] = 60,  -- Seconds between two STATS blocks
-	["nvg_sight"] = 1.3,        -- Night-vision multiplier for NPCs that own NVGs (below 1 counts as 1, 0 = NVG system off)
 	["npc_flash"] = false,  -- Cross-NPC flashlight vision boost (may impact FPS on dense maps)
 	["noise"] = true,       -- Enable the footstep noise system
 	["noise_bar"] = true,   -- Show the HUD noise bar under the icon
 	["noise_bar_key"] = DIK_keys.DIK_F8,  -- Hotkey to toggle the noise bar in-game (0 = unbound)
-	["noise_scale"] = 1,    -- Global noise radius multiplier
 	["noise_handoff"] = true,  -- Delegate hostile footstep alerts to AlifeTactics (auto-detect)
 	["scent"] = true,       -- Mutants smell your blood
 	["scent_trail"] = true, -- Mutants follow your blood trail
-	["scent_trail_time"] = 90,  -- Seconds a blood trail keeps its scent
 	["scent_trail_warn"] = true,   -- Message when something picks up your blood trail
 	["scent_trail_sound"] = true,  -- The mutant growls when it picks up the trail
 	["blood_decals"] = true,       -- Visible blood pools and bloody footprints (Modded Exes)
@@ -59,14 +84,11 @@ local defaults = {          -- Fallback values used when MCM is not installed
 	["hide_corpse"] = true, -- Enable corpse hiding
 	["hide_corpse_key"] = DIK_keys.DIK_K,  -- Hold to hide a body (0 = unbound)
 	["squad_weapon_warn"] = true,   -- Whole neutral squads (not only the leader) tell you to put your weapon away
-	["monster_alarm_radius"] = 150,  -- Radius in metres: monsters that spot you alert nearby stalkers (0 = disabled)
-	["monster_alarm_dur"] = 4000,    -- Duration (ms) of the monster alarm boost
-	["mutant_sound_dist"] = 30,      -- Metres: mutant sounds from farther away alert no NPC (0 = never, 70 = no extra limit)
-	["mutant_sound_time"] = 20,      -- Seconds an NPC stays alert after a mutant's last sound (75 = no extra limit)
-	["squad_alert_range"] = 200,     -- Radius in metres: squadmates of a spotting NPC get an alert boost (0 = disabled)
-	["squad_alert_dur"] = 3000,      -- Duration (ms) of the squad alert boost
+	["monster_alarm"] = true,        -- Mutants that spot you alert nearby stalkers
+	["squad_alarm"] = true,          -- Squadmates of a spotting NPC get an alert boost
 	["at_disclosure_gate"] = true,   -- AT hit-disclosure gate: squadmates only learn your position when they see/fight you
 }
+for k, v in pairs(presets.normal) do defaults[k] = v end
 
 function get_config(key)
 	-- Fetch a config value: from MCM when present, otherwise from the defaults table.
@@ -77,12 +99,16 @@ function get_config(key)
 	-- file, another mod's bug), and callers compare numeric options with numbers
 	-- ("attempt to compare boolean with number" otherwise).
 	local def = defaults[key]
+	if presets.normal[key] ~= nil and not get_config("custom_balance") then
+		return (presets[get_config("balance")] or presets.normal)[key]
+	end
 	if ui_mcm then
 		local v = ui_mcm.get("stealth/" .. key)
 		if v ~= nil then
 			local td = type(def)
 			if td == "number" then
-				return tonumber(v) or def
+				local n = tonumber(v)
+				return n and n >= (slider_min[key] or n) and n or def
 			elseif td == "boolean" then
 				if type(v) == "boolean" then return v end
 				if v == "true" or v == 1 then return true end
@@ -102,25 +128,124 @@ function get_all_config()
 	return all
 end
 
+local menu     -- Main menu object; it holds the MCM window
+local drawing  -- The page is being drawn, up to the first slider
+
+-- Once per player: carry the settings of versions before 5.44 over (axr_options.ltx).
+-- A 0 that meant "off" turns the new switch off, and the old default of the night brightness (MCM saves
+-- defaults too) becomes the new one. Old keys are read from the file: MCM no longer knows them.
+local old_off = { fog_vision = "fog", nvg_sight = "npc_nvg", squad_alert_range = "squad_alarm", squad_alert_dur = "squad_alarm",
+	monster_alarm_radius = "monster_alarm", monster_alarm_dur = "monster_alarm" }
+local OLD_NIGHT_LIGHT = 3.5
+
+local function migrate_saved()
+	local file = axr_main and axr_main.config
+	if not (ui_mcm and ui_mcm.set and file) then return end
+	local function saved(key) return tonumber(file:r_value("mcm", "stealth/" .. key, 2)) end
+	if saved("settings_version") then return end
+	for old, switch in pairs(old_off) do
+		local v = saved(old)
+		if v and v <= 0 then ui_mcm.set("stealth/" .. switch, false) end
+	end
+	if saved("night_light") == OLD_NIGHT_LIGHT then ui_mcm.set("stealth/night_light", defaults.night_light) end
+	-- Below a slider's minimum: MCM would show the minimum. Keep what the value meant, or go back to Normal
+	for k, min in pairs(slider_min) do
+		local v = saved(k)
+		if v and v < min then
+			local new = defaults[k]
+			if k == "view_range" and v <= 0 then new = 160 end    -- 0 was "no limit": the longest range
+			if k == "nvg_sight" and v > 0 then new = 1 end        -- Below 1 counted as 1
+			ui_mcm.set("stealth/" .. k, new)
+		end
+	end
+	ui_mcm.set("stealth/settings_version", 5.44)
+end
+
+local function on_main_menu(mm)
+	menu = mm
+	migrate_saved()  -- Before the player opens the page
+end
+
+-- Called before any control of the page is made. MCM names the controls id_<stack> and raises the stack only in
+-- the copy of the page it redraws from (a preset, our checkbox, Default): the next visit would reuse names whose
+-- old callbacks are still registered, and the clicks would be lost. Every draw gets its own number instead.
+local draws = 0
+local function start_drawing()
+	drawing = true
+	draws = draws + 1
+	local dlg = menu and menu.mcm_dlg
+	for _, page in ipairs({op, dlg and dlg.last_path == "stealth" and dlg.last_curr_tree or nil}) do
+		for _, v in ipairs(page.gr or {}) do v.stack = draws end
+	end
+	return true
+end
+
+-- Sliders are shown while the checkbox is ticked on the page, applied or not
+local function custom()
+	drawing = false
+	local dlg, shown = menu and menu.mcm_dlg
+	if dlg then shown = dlg:GetCurrentValue("stealth", "custom_balance", { val = 1 }) end
+	if shown == nil then shown = ui_mcm.get("stealth/custom_balance") end
+	return shown
+end
+
+-- MCM fills only visible sliders from a picked preset. Fill the hidden ones too, so that the checkbox
+-- starts from the preset. The Default button (it changes values while drawing) resets all of them.
+local function on_preset(_, _, name)
+	local dlg = menu and menu.mcm_dlg
+	if not dlg or (not drawing and custom()) then return end
+	for key, value in pairs(presets[name] or {}) do
+		dlg:CacheValue("stealth", key, value, dlg:GetOption("stealth/" .. key))
+	end
+end
+
+-- Redraws the open page inside the click. Safe for a checkbox only: the engine doesn't touch it after
+-- its click callback (CUICheckButton::OnMouseDown); a normal button would crash.
+local function on_custom_click()
+	local dlg = menu and menu.mcm_dlg
+	if drawing or not dlg or dlg.last_path ~= "stealth" then return end
+	local pos = dlg.scroll_opt:GetCurrentScrollPos()
+	dlg:Reset_opt(dlg.last_curr_tree, dlg.last_path)
+	dlg.scroll_opt:SetScrollPos(pos)
+end
+
+local function slider(id, min, max, step)
+	return {id = id, type = "track", val = 2, min = min, max = max, step = step, def = defaults[id], precondition = {custom}}
+end
+
 function on_mcm_load()
+	RegisterScriptCallback("main_menu_on_init", on_main_menu)  -- MCM loads its options before the menu sends it
 	-- Build the MCM menu definition for the "Stealth" section
 	op = { id= "stealth",sh=true ,gr={                  -- Section id, shown, group list
 			{ id= "title",type= "slide",link= "ui_options_slider_player",text="ui_mcm_stealth_title",size= {512,50},spacing= 20 },  -- Title banner
-			{id = "memory", type = "track", val = 2, min=0.1,max=3,step=0.1, def = 1},           -- Slider: memory strength
-			{id = "notice_time_free", type = "track", val = 2, min=0.25,max=4,step=0.05, def = defaults.notice_time_free},  -- Slider: time to notice, unaware stalkers
-			{id = "notice_time_alert", type = "track", val = 2, min=0.25,max=4,step=0.05, def = defaults.notice_time_alert},  -- Slider: time to notice, alerted stalkers
-			{id = "notice_time_mutant", type = "track", val = 2, min=0.25,max=4,step=0.05, def = defaults.notice_time_mutant},  -- Slider: time to notice, mutants
-			{id = "movement", type = "track", val = 2, min=0,max=3,step=0.1, def = defaults.movement},  -- Slider: movement effect (0 = off)
-			{id = "night_light", type = "track", val = 2, min=1,max=4,step=0.05, def = defaults.night_light},  -- Slider: night brightness for NPCs
-			{id = "armor_light", type = "track", val = 2, min=1,max=5,step=0.05, def = defaults.armor_light},  -- Slider: light armour
-			{id = "armor_medium", type = "track", val = 2, min=1,max=5,step=0.05, def = defaults.armor_medium},  -- Slider: medium armour, science suits
-			{id = "armor_heavy", type = "track", val = 2, min=1,max=5,step=0.05, def = defaults.armor_heavy},  -- Slider: heavy armour
-			{id = "weight", type = "track", val = 2, min=0.1,max=3,step=0.1, def = 1},           -- Slider: weight effect
-			{id = "crouch", type = "track", val = 2, min=0.05,max=1,step=0.05, def = 0.4},       -- Slider: crouch multiplier
-			{id = "low_crouch", type = "track", val = 2, min=0.05,max=1,step=0.05, def = 0.25},  -- Slider: crouch + slow movement
-			{id = "view_range", type = "track", val = 2, min=0,max=160,step=5, def = 80},        -- Slider: normal NPC sight range (0 = off)
+			{id = "balance_title", type = "title", text = "ui_mcm_stealth_balance_title", align = "l", clr = {255, 200, 200, 200}},
+			{id = "balance", type = "preset", val = 0, def = defaults.balance, content = {
+				{"easy", "stealth_easy"},
+				{"normal", "stealth_normal"},
+				{"hard", "stealth_hard"},
+			}, presets = presets, precondition = {start_drawing}, on_selection_functor = {on_preset}},
+			{id = "custom_balance", type = "check", val = 1, def = defaults.custom_balance, on_selection_functor = {on_custom_click}},
+			-- Shown only while "Custom balance" is on
+			slider("notice_time_free", 0.25, 4, 0.05),
+			slider("notice_time_alert", 0.25, 4, 0.05),
+			slider("notice_time_mutant", 0.25, 4, 0.05),
+			slider("memory", 0.1, 3, 0.1),
+			slider("view_range", slider_min.view_range, 160, 5),
+			slider("night_light", 1, 4, 0.05),
+			slider("nvg_sight", slider_min.nvg_sight, 3, 0.05),
+			slider("movement", 0, 3, 0.1),
+			slider("weight", 0.1, 3, 0.05),
+			slider("crouch", 0.05, 1, 0.05),
+			slider("low_crouch", 0.05, 1, 0.05),
+			slider("noise_scale", 0.5, 3, 0.05),
+			slider("scent_trail_time", 30, 300, 10),
+			slider("squad_alert_dur", slider_min.squad_alert_dur, 10000, 500),
+			slider("monster_alarm_dur", slider_min.monster_alarm_dur, 10000, 500),
+			slider("mutant_sound_dist", 0, 70, 5),
+			slider("mutant_sound_time", 5, 75, 5),
+			{id = "divider_balance", type = "line"},
 			{id = "long_sight_scoped", type = "check", val = 1, def = true},                     -- Checkbox: scoped weapons see far
-			{id = "fog_vision", type = "track", val = 2, min=0,max=1,step=0.1, def = 1},         -- Slider: fog strength on NPC vision (0 = off)
+			{id = "fog", type = "check", val = 1, def = true},                                   -- Checkbox: fog limits NPC vision
 			{id = "rank_perception", type = "check", val = 1, def = true},                       -- Checkbox: rank-based perception
 			{id = "icon", type = "check", val = 1, def = true},                                  -- Checkbox: stealth panel
 			{id = "hud_indicators", type = "check", val = 1, def = true},                        -- Checkbox: threat indicators
@@ -133,7 +258,6 @@ function on_mcm_load()
 			{id = "hud_autohide", type = "check", val = 1, def = false},                         -- Checkbox: fade the panel when calm
 			{id = "icon_x", type = "input", val = 2, min = 0, max = 1000, def = 840},           -- Number input: icon X
 			{id = "icon_y", type = "input", val = 2, min = 0, max = 1000, def = 650},           -- Number input: icon Y
-			{id = "nvg_sight", type = "track", val = 2, min=0,max=3,step=0.05, def = defaults.nvg_sight},          -- Slider: NPC NVG strength
 			{id = "npc_flash", type = "check", val = 1, def = false},                           -- Checkbox: NPC cross-flashlight vision boost
 			{id= "divider_a", type = "line" },                                                  -- Visual separator
 			{id = "michiko_patch", type = "check", val = 1, def = false},                       -- Checkbox: harsher night curve
@@ -146,11 +270,9 @@ function on_mcm_load()
 			{id = "noise", type = "check", val = 1, def = true},                                -- Checkbox: noise system
 			{id = "noise_bar", type = "check", val = 1, def = true},                            -- Checkbox: noise HUD bar
 			{id = "noise_bar_key", type = "key_bind", val = 2, def = DIK_keys.DIK_F8, text = "ui_mcm_stealth_noise_bar_key"},  -- Hotkey: toggle the noise bar in-game
-			{id = "noise_scale", type = "track", val = 2, min=0.5,max=3,step=0.1, def = 1},     -- Slider: noise radius multiplier
 			{id = "noise_handoff", type = "check", val = 1, def = true},                        -- Checkbox: AlifeTactics handoff
 			{id = "scent", type = "check", val = 1, def = true},                                -- Checkbox: scent system
 			{id = "scent_trail", type = "check", val = 1, def = true},                          -- Checkbox: mutants follow the blood trail
-			{id = "scent_trail_time", type = "track", val = 2, min=30,max=300,step=10, def = 90},  -- Slider: trail scent lifetime (s)
 			{id = "scent_trail_warn", type = "check", val = 1, def = true},                     -- Checkbox: warning message
 			{id = "scent_trail_sound", type = "check", val = 1, def = true},                    -- Checkbox: growl on pick-up
 			{id = "blood_decals", type = "check", val = 1, def = true},                         -- Checkbox: pools and footprints
@@ -163,12 +285,8 @@ function on_mcm_load()
 			{id = "hide_corpse_key", type = "key_bind", val = 2, def = DIK_keys.DIK_K, text = "ui_mcm_stealth_hide_corpse_key"},  -- Hotkey: hold to hide a body
 			{id = "squad_weapon_warn", type = "check", val = 1, def = true},                    -- Checkbox: whole squad reacts to a drawn weapon
 			{id= "divider_d", type = "line" },
-			{id = "monster_alarm_radius", type = "track", val = 2, min=0,max=300,step=5, def = 150},  -- Slider: monster alarm radius (0 = off)
-			{id = "monster_alarm_dur", type = "track", val = 2, min=0,max=10000,step=500, def = 4000},  -- Slider: monster alarm duration
-			{id = "mutant_sound_dist", type = "track", val = 2, min=0,max=70,step=5, def = defaults.mutant_sound_dist},  -- Slider: mutant sound distance (0 = off)
-			{id = "mutant_sound_time", type = "track", val = 2, min=5,max=75,step=5, def = defaults.mutant_sound_time},  -- Slider: alert time after a mutant sound
-			{id = "squad_alert_range", type = "track", val = 2, min=0,max=500,step=10, def = 200},  -- Slider: squad alert range (0 = off)
-			{id = "squad_alert_dur", type = "track", val = 2, min=0,max=10000,step=500, def = 3000},  -- Slider: squad alert duration
+			{id = "squad_alarm", type = "check", val = 1, def = true},                           -- Checkbox: squad alarm
+			{id = "monster_alarm", type = "check", val = 1, def = true},                         -- Checkbox: mutant alarm
 			{id = "at_disclosure_gate", type = "check", val = 1, def = true},                        -- Checkbox: AT hit-disclosure gate
 		}
 	}
@@ -190,6 +308,7 @@ local function on_option_change(mcm)
 end
 
 function on_game_start()
+	migrate_saved()
 	for k in pairs(defaults) do
 		prev_configs[k] = get_config(k)
 	end

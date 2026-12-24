@@ -5,7 +5,7 @@
 --   threats[id]      = {meter 0..1, seen, alert, dist}  for every relevant hostile stalker or monster
 --   status           = 0 hidden, 1 suspicious, 2 searching, 3 compromised (with hysteresis)
 --   nearest_hostile  = distance (m) to the closest hostile stalker or monster, or nil
--- It also keeps the per-NPC detection meters decaying when the engine stops evaluating
+-- It also empties the per-NPC detection meter when the engine stops evaluating
 -- an NPC, and raises the monster alarm when a hostile monster spots the actor.
 
 STEALTH_REWORKED = true  -- Marker checked by stealth_compat.script (this file is Stealth Overhaul Reworked's own)
@@ -26,14 +26,16 @@ local seen_by = {}         -- id -> true while that NPC sees the actor (refreshe
 local monster_seen = {}    -- monster id -> true while it has the actor in sight
 local monster_alarm_at = {}  -- monster id -> time of its last alarm
 local MONSTER_ALARM_COOLDOWN = 10000  -- ms: a monster that loses sight and finds you again stays quiet this long
-local calm_last = {}       -- Per-NPC timestamp of the last calm-down step (exponential decay clock)
+local aside_since = {}     -- stalker id -> time since he looks aside with a detection built up
+local ASIDE_HOLD_MS = 5000 -- ms: how long the meter is held meanwhile
+local MONSTER_ALARM_RADIUS = 150      -- Metres: stalkers further from the monster are not alarmed
 local compromised_until = 0
 local searching_until = 0
 local last_logged_status = nil
 
 local cfg = {}
 local function update_mcm_cache()
-	cfg.monster_alarm_radius = stealth_mcm.get_config("monster_alarm_radius")
+	cfg.monster_alarm = stealth_mcm.get_config("monster_alarm")
 	cfg.monster_alarm_dur = stealth_mcm.get_config("monster_alarm_dur")
 	cfg.notice_min = stealth_mcm.get_config("hud_notice_min") / 100  -- Meter fraction that turns the status to "suspicious"
 end
@@ -52,39 +54,35 @@ local function is_relevant_hostile(obj, actor_id)
 		and not (xr_combat_ignore and xr_combat_ignore.is_peaceful_npc and xr_combat_ignore.is_peaceful_npc(obj))
 end
 
-local function monster_alarm(obj, id, sees, radius, dur)
+local function monster_alarm(obj, id, sees)
 	-- A monster that just spotted the actor alerts the hostile stalkers around it
 	if sees and not monster_seen[id] then
 		monster_seen[id] = true
 		local tg = time_global()
 		local last = monster_alarm_at[id]
-		if radius > 0 and dur > 0 and not (last and tg - last < MONSTER_ALARM_COOLDOWN) then
+		if cfg.monster_alarm and not (last and tg - last < MONSTER_ALARM_COOLDOWN) then
 			monster_alarm_at[id] = tg
-			stealth_noise.alarm_nearby(obj, radius, dur)
+			stealth_noise.alarm_nearby(obj, MONSTER_ALARM_RADIUS, cfg.monster_alarm_dur)
 		end
 	elseif not sees then
 		monster_seen[id] = nil
 	end
 end
 
-local function decay_meter(id, tg)
-	-- The engine stopped evaluating this NPC (out of range / lost interest):
-	-- calm the meter down along the same ease-out curve as visual_memory_manager.
-	local last_eval = visual_memory_manager.vis_last[id]
-	if last_eval and tg - last_eval > 250 then
-		-- Decay from the latest calm-down step, ours or the engine's (shared clock, see below)
-		local vd = visual_memory_manager.vis_decay
-		local from = math.max(calm_last[id] or last_eval, vd and vd[id] or last_eval)
-		local dt = (tg - from) * 0.001
-		calm_last[id] = tg
-		local acc = (visual_memory_manager.vis_acc[id] or 0) * 0.5 ^ (dt / 2.5)  -- Halve every 2.5 s
-		visual_memory_manager.vis_acc[id] = acc > 0 and acc or 0
-		-- Share the calm-down clock: the engine's next evaluation decays from here,
-		-- not again from its own last evaluation (that would count these seconds twice).
-		if visual_memory_manager.vis_decay then visual_memory_manager.vis_decay[id] = tg end
+local function empty_lost_meter(obj, id, tg)
+	-- The engine stopped evaluating this NPC. Either he only turned his head, and the engine keeps his detection, or
+	-- the line of sight is broken, and it starts again from zero.
+	local vm = visual_memory_manager
+	local last_eval = vm.vis_last[id]
+	if not last_eval or (vm.vis_acc[id] or 0) <= 0 then aside_since[id] = nil; return end
+	if IsStalker(obj) and vm.looks_aside(obj, id) then
+		-- The engine alone knows if something also blocks his view meanwhile: do not hold the meter for long
+		aside_since[id] = aside_since[id] or tg
+		if tg - aside_since[id] < ASIDE_HOLD_MS then vm.vis_last[id] = tg; return end
 	else
-		calm_last[id] = nil
+		aside_since[id] = nil
 	end
+	if tg - last_eval > math.max(vm.VIEW_LOST_MS, 3 * (vm.vis_dt[id] or 0)) then vm.vis_acc[id] = 0 end
 end
 
 local at_getter, at_stamps = nil, nil   -- at_danger.get_script_danger and the stamp table behind it
@@ -142,8 +140,6 @@ function stealth_ui_update()
 	local actor_id = actor:id()
 	local vis_acc = visual_memory_manager.vis_acc
 	local alarm_boost = visual_memory_manager.alarm_boost
-	local monster_radius = cfg.monster_alarm_radius
-	local monster_dur = cfg.monster_alarm_dur
 
 	local new_threats = {}
 	local nearest_d2 = nil
@@ -157,16 +153,16 @@ function stealth_ui_update()
 		local obj = level.object_by_id(id)
 		if not obj or not alive(obj) then
 			dead[#dead + 1] = id
-			monster_seen[id], seen_by[id], monster_alarm_at[id] = nil, nil, nil
+			monster_seen[id], seen_by[id], monster_alarm_at[id], aside_since[id] = nil, nil, nil, nil
 		elseif is_relevant_hostile(obj, actor_id) then
-			decay_meter(id, tg)
+			empty_lost_meter(obj, id, tg)
 			local monster = IsMonster(obj)
 			local d2 = obj:position():distance_to_sqr(ap)
 			if d2 < THREAT_RANGE_SQR then
 				if not nearest_d2 or d2 < nearest_d2 then nearest_d2 = d2 end
 				if see_pass then
 					seen_by[id] = obj:see(actor) or nil
-					if monster then monster_alarm(obj, id, seen_by[id] == true, monster_radius, monster_dur) end
+					if monster then monster_alarm(obj, id, seen_by[id] == true) end
 				end
 				local seen = seen_by[id] == true
 				-- best_enemy() of a monster is any remembered enemy; get_enemy() is the one it hunts now
@@ -193,7 +189,7 @@ function stealth_ui_update()
 				end
 			else
 				seen_by[id] = nil
-				if monster and see_pass then monster_alarm(obj, id, obj:see(actor), monster_radius, monster_dur) end
+				if monster and see_pass then monster_alarm(obj, id, obj:see(actor)) end
 			end
 		end
 	end
