@@ -1,0 +1,6 @@
+-- Stealth Overhaul Reworked: weather mod chosen in the installer (none: Anomaly's own weathers, another mod, or a manual install)
+-- The installer replaces this file (options/*/gamedata/scripts). Read by stealth_util and stealth_compat.
+
+STEALTH_REWORKED = true  -- Marker checked by stealth_compat.script (this file is Stealth Overhaul Reworked's own)
+
+FULL_RAIN = 1  -- rain_density of a downpour

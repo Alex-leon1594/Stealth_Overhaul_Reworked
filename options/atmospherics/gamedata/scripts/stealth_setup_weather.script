@@ -1,0 +1,11 @@
+-- Stealth Overhaul Reworked: weather mod chosen in the installer (Atmospherics 2.69)
+-- The installer replaces this file (options/*/gamedata/scripts). Read by stealth_util and stealth_compat.
+
+STEALTH_REWORKED = true  -- Marker checked by stealth_compat.script (this file is Stealth Overhaul Reworked's own)
+
+NAME = "Atmospherics"
+FULL_RAIN = 1  -- rain_density of a downpour: its rainy hours are usually 0.6-1.0, like Anomaly's own
+PROBES = {     -- Any of these files means that it is active
+	{"$game_scripts$", "atmos_psi_storm_sync.script"},
+	{"$game_config$", "environment\\weathers\\w_heavy_storm.ltx"},
+}

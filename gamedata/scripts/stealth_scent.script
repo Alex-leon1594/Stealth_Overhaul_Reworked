@@ -116,12 +116,7 @@ end
 function lifetime_ms()
 	-- How long a point keeps its scent; rain washes it out faster (up to 60% shorter).
 	local life = (tonumber(cfg("scent_trail_time")) or 90) * 1000
-	local rain = 0
-	if level and level.rain_factor then
-		local ok, r = pcall(level.rain_factor)
-		rain = ok and tonumber(r) or 0
-	end
-	return life * (1 - 0.6 * math.min(math.max(rain, 0), 1))
+	return life * (1 - 0.6 * stealth_util.rain())
 end
 
 function smell_radius(point, now, life, mult)

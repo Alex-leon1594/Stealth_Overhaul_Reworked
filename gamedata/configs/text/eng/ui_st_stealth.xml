@@ -275,6 +275,9 @@
 	<string id="ui_mcm_stealth_hide_corpse_key_desc">
 		<text>Key to hold (crouched, facing a body) to hide it. Default K. Set to 0 in MCM to unbind it.</text>
 	</string>
+	<string id="st_stealth_takedown">
+		<text>Silent takedown</text>
+	</string>
 	<string id="st_stealth_corpse_hiding">
 		<text>Hiding the body</text>
 	</string>
@@ -360,6 +363,9 @@
 	</string>
 	<string id="st_stealth_compat_text">
 		<text>Stealth Overhaul Reworked: another mod replaces its texts (ui_st_stealth.xml), so new MCM options show raw names. Place Stealth Overhaul Reworked below translation packs in the MO2 mod list (higher priority).</text>
+	</string>
+	<string id="st_stealth_compat_setup">
+		<text>Stealth Overhaul Reworked: these mods chosen in the installer are not running: %s. Enable them, or install Stealth Overhaul Reworked again and choose what you use.</text>
 	</string>
 
 	<string id="ui_mcm_stealth_squad_alert_dur">

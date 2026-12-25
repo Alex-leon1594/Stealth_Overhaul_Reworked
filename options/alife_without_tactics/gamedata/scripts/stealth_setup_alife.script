@@ -1,0 +1,7 @@
+-- Stealth Overhaul Reworked: Damian Sirbu's Alife mods chosen in the installer (others, without AlifeTactics)
+-- The installer replaces this file (options/*/gamedata/scripts). Only stealth_compat reads it, to tell the
+-- player when a chosen mod is not running: the features that depend on them detect them on their own.
+
+STEALTH_REWORKED = true  -- Marker checked by stealth_compat.script (this file is Stealth Overhaul Reworked's own)
+
+EXPECTED = {xcreature = "xlibs"}  -- Main script of each mod -> its name

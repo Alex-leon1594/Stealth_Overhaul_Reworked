@@ -17,7 +17,7 @@
 
 ### Installation and incompatible mods
 
-1. Install the archive as a normal MO2 mod, or copy `gamedata` into your Anomaly folder.
+1. Install the archive with MO2 and choose your game (Anomaly or GAMMA), your weather mod (Atmospherics 2.69, Melancholy Weathers or another) and whether you use the Alife mods by Damian Sirbu. Without MO2, copy `gamedata` into your Anomaly folder, then the `gamedata` of each folder you need inside `options`.
 2. **Disable** these mods:
    - *Stealth Overhaul - xcvb* (GAMMA's *45-*, enabled by default). This mod replaces it.
    - *G.A.M.M.A. Stealth Crash Fix*. It would replace this mod's vision system.
@@ -37,6 +37,7 @@ A few seconds after a save loads, the mod checks its own files. If another mod r
 - Light, distance, movement, carried weight, outfit camouflage and crouching decide how fast an NPC spots you. Your stance, weight and outfit only count when the NPC is looking at you, so NPC fights are not affected.
 - Ordinary NPCs cannot spot you beyond **80 m**. **Snipers on their post** and **NPCs carrying a scoped weapon** see the full 160 m, and snipers detect you 1.3x faster. NPCs already hunting you are not limited.
 - **Fog hides you.** The effect follows the live weather. In thick fog a target at 80 m keeps about 60% of its visibility; on a clear day there is almost no effect.
+- **Rain hides you too:** up to 30% less detection from 50 m on in the heaviest rain, whatever you wear.
 - **Experience matters:** a novice notices you at 0.85x, a legend at 1.2x.
 - **Factions see differently:** Military 1.3, Mercenaries / Monolith / Sin 1.2, Duty / Freedom 1.1, Bandits 0.95, Renegades 0.9, Ecologists 0.85.
 - Lights work for and against you:
@@ -78,11 +79,11 @@ A few seconds after a save loads, the mod checks its own files. If another mod r
 - Built to survive destroyed objects, level changes and save/load; configs are DLTX patches, so they cause no file conflicts.
 - A dedicated log, `appdata/logs/stealth_overhaul.log`, records every detection with all its factors, plus alarms, takedowns and performance figures. It is off by default: turn it on in MCM to report a problem and attach it, with the engine log.
 
-**Every mechanic can be turned off in MCM: one section, 59 options, with Easy, Normal and Hard presets.**
+**Almost every mechanic can be turned off in MCM: one section, 59 options, with Easy, Normal and Hard presets.**
 
 ### Latest updates
 
-- **v5.44:** difficulty presets and darker nights. Choose Easy, Normal or Hard, or turn on Custom balance to set every slider yourself (needed if you had customized them). Enemies usually need two to three times longer to notice you at night, and the same light no longer makes you easier to see than by day. Camouflage now hides you better at night and worse in heavy rain, and the ghillie suit works only on natural ground. The detection meter matches the real detection, and turning NPC night vision off also removes the eye dots and restores headlamps. Neutral squads now turn hostile when they catch you after finding someone you killed, and neutrals you have turned against you can calm down if you back off, unless you killed one of theirs. Presets and fixes by Expand.
+- **v5.44:** an installer, difficulty presets and darker nights. The installer adapts the mod to Anomaly or GAMMA and to your weather mod. Choose Easy, Normal or Hard, or turn on Custom balance to set every slider yourself (needed if you had customized them). Enemies usually need two to three times longer to notice you at night, and the same light no longer makes you easier to see than by day. Heavy rain makes you harder to see, camouflage now hides you better at night, and the ghillie suit works only on natural ground. The detection meter matches the real detection, and turning NPC night vision off also removes the eye dots and restores headlamps. Neutral squads now turn hostile when they catch you after finding someone you killed, and neutrals you have turned against you can calm down if you back off, unless you killed one of theirs. Without AlifeTactics, stalkers no longer ignore the items you drop. Without Useful Idiots (included in GAMMA), companions in stealth mode now fight enemies within 30 m and ignore farther ones, unless those are already fighting you. Presets and detection fixes by Expand.
 - **v5.43.1:** detection rebalance. Unaware stalkers now need 3.8 times longer to notice you and alerted ones 1.5 times longer, alerted stalkers lose sight of you sooner once you break line of sight, and medium and heavy armour give you away less. New MCM settings for time to notice, movement, night brightness and armour visibility replace Luminosity, Distance and Velocity. Designed by Expand.
 - **v5.43:** clearer stealth HUD and fewer unnecessary NPC alerts. The red indicator now appears only while an enemy can see you; enemies pursuing you without visual contact are shown in amber. Weak detection (adjustable) and enemies engaged with other targets are no longer displayed. Mutant sounds now alert NPCs only within 30 m and for 20 seconds (adjustable), and only hostile mutants trigger alarms. Logging is now disabled by default. Developed with Expand.
 - **v5.42:** bug fixes from a code review: an expired blood trail no longer comes back when you load a save, bloody boots no longer keep an old (bandaged) trail fresh while you stand still, turning body hiding off no longer leaves bodies hidden forever, the detection meter calms down at the right speed, and the log keeps its first lines with *GAMMA Anti-Stutter*. Also: flashlight glare needs the NPC to face you within 25 m, the HUD shows SEARCHING only for dangers that come from you (or of unknown origin), an alarm duration of 0 turns the alarm off, and each monster waits 10 s between alarms.
@@ -115,7 +116,7 @@ The full changelog is in the README included with the mod.
 
 ### Instalación y mods incompatibles
 
-1. Instala el archivo como un mod normal en MO2, o copia `gamedata` en la carpeta de Anomaly.
+1. Instala el archivo con MO2 y elige tu juego (Anomaly o GAMMA), tu mod de clima (Atmospherics 2.69, Melancholy Weathers u otro) y si usas los mods Alife de Damian Sirbu. Sin MO2, copia `gamedata` en la carpeta de Anomaly y después el `gamedata` de cada carpeta que necesites dentro de `options`.
 2. **Desactiva** estos mods:
    - *Stealth Overhaul - xcvb* (el *45-* de GAMMA, activado por defecto). Este mod lo sustituye.
    - *G.A.M.M.A. Stealth Crash Fix*. Sustituiría el sistema de visión de este mod.
@@ -135,6 +136,7 @@ Unos segundos después de cargar una partida, el mod comprueba sus propios archi
 - La luz, la distancia, el movimiento, el peso que cargas, el camuflaje del traje y agacharte deciden lo rápido que te detecta un NPC. Tu postura, tu peso y tu traje solo cuentan cuando el NPC te mira a ti, así que no alteran los combates entre NPC.
 - Los NPC normales no pueden detectarte a más de **80 m**. Los **francotiradores en su puesto** y los **NPC con un arma con mira** ven hasta 160 m, y los francotiradores te detectan 1,3 veces más rápido. Los NPC que ya te están buscando no tienen límite.
 - **La niebla te oculta.** El efecto sigue al tiempo real del juego. Con niebla densa, a 80 m conservas cerca del 60 % de tu visibilidad; en un día despejado apenas cambia nada.
+- **La lluvia también te oculta:** hasta un 30 % menos de detección a partir de 50 m con la lluvia más intensa, lleves el traje que lleves.
 - **La experiencia cuenta:** un novato te nota a 0,85x y una leyenda a 1,2x.
 - **Cada facción ve distinto:** Militares 1,3; Mercenarios / Monolito / Pecado 1,2; Deber / Libertad 1,1; Bandidos 0,95; Renegados 0,9; Ecologistas 0,85.
 - Las luces juegan a favor y en contra:
@@ -176,11 +178,11 @@ Unos segundos después de cargar una partida, el mod comprueba sus propios archi
 - Preparado para objetos destruidos, cambios de nivel y guardar/cargar; las configuraciones son parches DLTX, así que no provocan conflictos de archivos.
 - Un log propio, `appdata/logs/stealth_overhaul.log`, registra cada detección con todos sus factores, además de las alarmas, las muertes silenciosas y datos de rendimiento. Viene desactivado: actívalo en el MCM para informar de un problema y adjúntalo junto con el log del motor.
 
-**Cada mecánica se puede desactivar en el MCM: una sección, 59 opciones, con niveles Fácil, Normal y Difícil.**
+**Casi todas las mecánicas se pueden desactivar en el MCM: una sección, 59 opciones, con niveles Fácil, Normal y Difícil.**
 
 ### Últimas actualizaciones
 
-- **v5.44:** niveles de dificultad y noches más oscuras. Elige Fácil, Normal o Difícil, o activa Equilibrio personalizado para ajustar cada control (necesario si ya los habías cambiado). De noche los enemigos suelen tardar entre dos y tres veces más en verte, y la misma luz ya no te hace más visible que de día. El camuflaje te oculta mejor de noche y peor con lluvia intensa, y el traje ghillie solo funciona en terreno natural. El medidor de detección refleja la detección real, y al desactivar la visión nocturna de los NPC también desaparecen los puntos de los ojos y vuelven a usar la linterna. Las escuadras neutrales ahora se vuelven hostiles si te ven al investigar a alguien que mataste, y los neutrales que pusiste en tu contra pueden calmarse si te retiras, salvo que hayas matado a uno de los suyos. Niveles y correcciones de Expand.
+- **v5.44:** instalador, niveles de dificultad y noches más oscuras. El instalador adapta el mod a Anomaly o GAMMA y a tu mod de clima. Elige Fácil, Normal o Difícil, o activa Equilibrio personalizado para ajustar cada control (necesario si ya los habías cambiado). De noche los enemigos suelen tardar entre dos y tres veces más en verte, y la misma luz ya no te hace más visible que de día. Con lluvia intensa cuesta más verte, el camuflaje te oculta mejor de noche y el traje ghillie solo funciona en terreno natural. El medidor de detección refleja la detección real, y al desactivar la visión nocturna de los NPC también desaparecen los puntos de los ojos y vuelven a usar la linterna. Las escuadras neutrales ahora se vuelven hostiles si te ven al investigar a alguien que mataste, y los neutrales que pusiste en tu contra pueden calmarse si te retiras, salvo que hayas matado a uno de los suyos. Sin AlifeTactics, los stalkers ya no ignoran los objetos que sueltas. Sin Useful Idiots (incluido en GAMMA), los acompañantes en modo sigilo ahora combaten a los enemigos a menos de 30 m e ignoran a los más lejanos, salvo que estos ya estén luchando contra ti. Niveles y correcciones de detección de Expand.
 - **v5.43.1:** reequilibrio de la detección. Los stalkers tranquilos tardan ahora 3,8 veces más en verte y los alertados 1,5 veces más, los alertados te pierden de vista antes cuando te cubres, y las armaduras media y pesada te delatan menos. Nuevos ajustes en el MCM para el tiempo de detección, el movimiento, el brillo nocturno y la visibilidad de las armaduras sustituyen a Luminosidad, Distancia y Velocidad. Diseñado por Expand.
 - **v5.43:** HUD de sigilo más claro y menos alertas innecesarias de los NPC. El indicador rojo aparece solo mientras un enemigo puede verte; los que te persiguen sin contacto visual se muestran en ámbar. La detección débil (ajustable) y los enemigos que combaten contra otros objetivos ya no se muestran. Los sonidos de mutantes alertan a los NPC solo a menos de 30 m y durante 20 segundos (ajustable), y solo los mutantes hostiles activan la alarma. El registro viene desactivado por defecto. Desarrollada con Expand.
 - **v5.42:** correcciones de una revisión del código: un rastro de sangre ya caducado no vuelve al cargar una partida, las botas manchadas ya no mantienen fresco un rastro antiguo (y vendado) mientras estás quieto, desactivar la ocultación de cadáveres ya no los deja ocultos para siempre, el medidor de detección baja a la velocidad correcta y el log conserva sus primeras líneas con *GAMMA Anti-Stutter*. Además: la linterna solo deslumbra a un NPC que te mire de frente a 25 m o menos, el HUD solo indica que te buscan ante peligros que vienen de ti (o de origen desconocido), una duración de alarma de 0 la desactiva y cada mutante espera 10 s entre alarmas.
@@ -213,7 +215,7 @@ El changelog completo está en el README incluido con el mod.
 
 ### Установка и несовместимые моды
 
-1. Установите архив как обычный мод в MO2 или скопируйте `gamedata` в папку Anomaly.
+1. Установите архив через MO2 и выберите игру (Anomaly или GAMMA), мод погоды (Atmospherics 2.69, Melancholy Weathers или другой), а также укажите, используете ли вы моды Alife от Damian Sirbu. Без MO2 скопируйте `gamedata` в папку Anomaly, а затем `gamedata` из каждой нужной папки внутри `options`.
 2. **Отключите** эти моды:
    - *Stealth Overhaul - xcvb* (*45-* в GAMMA, включён по умолчанию). Этот мод его заменяет.
    - *G.A.M.M.A. Stealth Crash Fix*. Он заменил бы систему зрения этого мода.
@@ -233,6 +235,7 @@ El changelog completo está en el README incluido con el mod.
 - Скорость обнаружения зависит от освещения, дистанции, движения, переносимого веса, камуфляжа костюма и приседа. Ваша стойка, вес и костюм учитываются только тогда, когда NPC смотрит на вас, поэтому на бои между NPC они не влияют.
 - Обычные NPC не могут заметить вас дальше **80 м**. **Снайперы на посту** и **NPC с оружием с прицелом** видят на все 160 м, а снайперы замечают вас в 1,3 раза быстрее. NPC, которые уже ищут вас, не ограничены.
 - **Туман скрывает вас.** Эффект следует текущей погоде. В густом тумане на 80 м остаётся около 60 % заметности; в ясный день почти ничего не меняется.
+- **Дождь тоже скрывает вас:** в самый сильный дождь на расстоянии от 50 м вас замечают до 30 % хуже, что бы вы ни носили.
 - **Опыт важен:** новичок замечает вас с множителем 0,85, легенда — 1,2.
 - **Фракции видят по-разному:** Военные 1,3; Наёмники / Монолит / Грех 1,2; Долг / Свобода 1,1; Бандиты 0,95; Ренегаты 0,9; Экологи 0,85.
 - Свет работает и за вас, и против вас:
@@ -274,11 +277,11 @@ El changelog completo está en el README incluido con el mod.
 - Устойчив к уничтоженным объектам, смене локаций и сохранению/загрузке; конфиги — это DLTX-патчи, поэтому конфликтов файлов нет.
 - Отдельный лог `appdata/logs/stealth_overhaul.log` записывает каждое обнаружение со всеми его факторами, а также тревоги, бесшумные убийства и данные о производительности. По умолчанию он выключен: включите его в MCM, чтобы сообщить о проблеме, и приложите вместе с логом движка.
 
-**Каждую механику можно отключить в MCM: одна секция, 59 опций и пресеты «Лёгкий», «Обычный» и «Сложный».**
+**Почти каждую механику можно отключить в MCM: одна секция, 59 опций и пресеты «Лёгкий», «Обычный» и «Сложный».**
 
 ### Последние обновления
 
-- **v5.44:** уровни сложности и более тёмные ночи. Выберите «Лёгкий», «Обычный» или «Сложный» либо включите «Свою настройку баланса», чтобы настроить каждый ползунок (это нужно, если вы уже меняли их). Ночью врагам обычно требуется в два-три раза больше времени, чтобы вас заметить, и при одинаковом свете вы больше не заметнее, чем днём. Камуфляж лучше скрывает ночью и хуже в сильный дождь, а костюм «гилли» работает только на естественной поверхности. Шкала обнаружения отражает реальное обнаружение, а отключение ПНВ у NPC убирает и точки у глаз и возвращает налобные фонари. Нейтральные отряды теперь становятся враждебными, если видят вас, найдя убитого вами товарища, а настроенные вами против себя нейтралы могут успокоиться, если вы отступите и никого из них не убили. Уровни сложности и исправления — Expand.
+- **v5.44:** установщик, уровни сложности и более тёмные ночи. Установщик настраивает мод под Anomaly или GAMMA и под ваш мод погоды. Выберите «Лёгкий», «Обычный» или «Сложный» либо включите «Свою настройку баланса», чтобы настроить каждый ползунок (это нужно, если вы уже меняли их). Ночью врагам обычно требуется в два-три раза больше времени, чтобы вас заметить, и при одинаковом свете вы больше не заметнее, чем днём. В сильный дождь вас труднее заметить, камуфляж лучше скрывает ночью, а костюм «гилли» работает только на естественной поверхности. Шкала обнаружения отражает реальное обнаружение, а отключение ПНВ у NPC убирает и точки у глаз и возвращает налобные фонари. Нейтральные отряды теперь становятся враждебными, если видят вас, найдя убитого вами товарища, а настроенные вами против себя нейтралы могут успокоиться, если вы отступите и никого из них не убили. Без AlifeTactics сталкеры больше не игнорируют брошенные вами предметы. Без Useful Idiots (входит в GAMMA) спутники в режиме скрытности теперь сражаются с врагами ближе 30 м и не трогают дальних, если только те уже не сражаются с вами. Уровни сложности и исправления обнаружения — Expand.
 - **v5.43.1:** новый баланс обнаружения. Спокойным сталкерам теперь нужно в 3,8 раза больше времени, чтобы вас заметить, встревоженным — в 1,5 раза больше; встревоженные сталкеры быстрее теряют вас из виду, когда вы уходите в укрытие, а средняя и тяжёлая броня меньше вас выдаёт. Новые настройки MCM для времени обнаружения, движения, яркости ночи и заметности брони заменяют «Освещенность», «Дистанцию» и «Скорость». Автор баланса — Expand.
 - **v5.43:** более понятный HUD скрытности и меньше лишних тревог NPC. Красный индикатор появляется, только пока враг вас видит; преследующие без визуального контакта отмечаются жёлтым. Слабое обнаружение (настраивается) и враги, занятые боем с другими целями, больше не отображаются. Звуки мутантов тревожат NPC только в пределах 30 м и на 20 секунд (настраивается), а тревогу поднимают только враждебные мутанты. Ведение лога по умолчанию отключено. Разработано совместно с Expand.
 - **v5.42:** исправления по итогам проверки кода: истёкший кровавый след больше не возвращается при загрузке сохранения, окровавленные ботинки больше не поддерживают старый (перевязанный) след свежим, пока вы стоите на месте, отключение скрытия тел больше не оставляет их скрытыми навсегда, шкала обнаружения спадает с правильной скоростью, а журнал сохраняет первые строки с *GAMMA Anti-Stutter*. Кроме того: фонарь ослепляет NPC, только если тот смотрит на вас в пределах 25 м, HUD показывает поиск только при опасности, исходящей от вас (или неизвестного происхождения), длительность тревоги 0 отключает её, а каждый мутант выжидает 10 с между тревогами.

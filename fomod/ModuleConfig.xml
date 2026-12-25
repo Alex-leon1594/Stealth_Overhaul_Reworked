@@ -1,0 +1,171 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://qconsulting.ca/fo3/ModConfig5.0.xsd">
+	<moduleName>Stealth Overhaul Reworked</moduleName>
+	<requiredInstallFiles>
+		<folder source="gamedata" destination="gamedata" priority="0"/>
+		<file source="README.md" destination="README.md" priority="0"/>
+	</requiredInstallFiles>
+	<installSteps order="Explicit">
+		<installStep name="Which game do you play?">
+			<optionalFileGroups order="Explicit">
+				<group name="Which game do you play?" type="SelectExactlyOne">
+					<plugins order="Explicit">
+						<plugin name="S.T.A.L.K.E.R. Anomaly">
+							<description>For Anomaly 1.5.2 or 1.5.3 without the GAMMA modpack. If you play the GAMMA modpack, choose the option below.
+
+You also need Modded Exes. MCM is recommended: without it you cannot change the settings.
+
+Enemy stalkers react to your gunshots from up to 200 m, or 100 m at night and in heavy rain. With AlifeTactics, always 94 m.</description>
+							<files/>
+							<conditionFlags>
+								<flag name="game">anomaly</flag>
+							</conditionFlags>
+							<typeDescriptor>
+								<type name="Optional"/>
+							</typeDescriptor>
+						</plugin>
+						<plugin name="GAMMA modpack">
+							<description>For the GAMMA modpack.
+
+Enemy stalkers react to gunshots, fights and bodies at the distances GAMMA sets. In the rain, they notice gunshots and fights from closer. For example, your gunshots: 75 m, 50 m in the rain and 30 m in heavy rain.
+
+Disable the original Stealth Overhaul by xcvb in the MO2 mod list. GAMMA ships it enabled and this mod replaces it.</description>
+							<files>
+								<folder source="options\gamma\gamedata" destination="gamedata" priority="1"/>
+							</files>
+							<conditionFlags>
+								<flag name="game">gamma</flag>
+							</conditionFlags>
+							<typeDescriptor>
+								<type name="Optional"/>
+							</typeDescriptor>
+						</plugin>
+					</plugins>
+				</group>
+			</optionalFileGroups>
+		</installStep>
+		<installStep name="Which weather mod do you use?">
+			<visible>
+				<flagDependency flag="game" value="anomaly"/>
+			</visible>
+			<optionalFileGroups order="Explicit">
+				<group name="Which weather mod do you use?" type="SelectExactlyOne">
+					<plugins order="Explicit">
+						<plugin name="Anomaly's own weathers, or another mod">
+							<description>For Anomaly without a weather mod, or with one that is not on this list.</description>
+							<files/>
+							<typeDescriptor>
+								<type name="Optional"/>
+							</typeDescriptor>
+						</plugin>
+						<plugin name="Atmospherics 2.69">
+							<description>For Atmospherics Shaders, Weathers and Reshade by Hippobot, the weather mod included in GAMMA.
+
+Stealth Overhaul Reworked must be below it in the MO2 mod list: both mods ship the same NPC vision file and ours must win.</description>
+							<files>
+								<folder source="options\atmospherics\gamedata" destination="gamedata" priority="1"/>
+							</files>
+							<typeDescriptor>
+								<type name="Optional"/>
+							</typeDescriptor>
+						</plugin>
+						<plugin name="Melancholy Weathers">
+							<description>For Melancholy Weathers by PIPNIK.
+
+Its rain is lighter on average than in other weather mods. With this option, the rain counts about 40% more, up to the same maximum: it hides you, covers your footsteps and washes away your scent. With AlifeTactics, footsteps follow its own rain rules.</description>
+							<files>
+								<folder source="options\melancholy\gamedata" destination="gamedata" priority="1"/>
+							</files>
+							<typeDescriptor>
+								<type name="Optional"/>
+							</typeDescriptor>
+						</plugin>
+					</plugins>
+				</group>
+			</optionalFileGroups>
+		</installStep>
+		<installStep name="Which weather mod do you use?">
+			<visible>
+				<flagDependency flag="game" value="gamma"/>
+			</visible>
+			<optionalFileGroups order="Explicit">
+				<group name="Which weather mod do you use?" type="SelectExactlyOne">
+					<plugins order="Explicit">
+						<plugin name="Atmospherics 2.69">
+							<description>For Atmospherics Shaders, Weathers and Reshade by Hippobot, the weather mod included in GAMMA.
+
+Stealth Overhaul Reworked must be below it in the MO2 mod list: both mods ship the same NPC vision file and ours must win.</description>
+							<files>
+								<folder source="options\atmospherics\gamedata" destination="gamedata" priority="1"/>
+							</files>
+							<typeDescriptor>
+								<type name="Optional"/>
+							</typeDescriptor>
+						</plugin>
+						<plugin name="Melancholy Weathers">
+							<description>For Melancholy Weathers by PIPNIK.
+
+Its rain is lighter on average than in other weather mods. With this option, the rain counts about 40% more, up to the same maximum: it hides you, covers your footsteps and washes away your scent. With AlifeTactics, footsteps follow its own rain rules.</description>
+							<files>
+								<folder source="options\melancholy\gamedata" destination="gamedata" priority="1"/>
+							</files>
+							<typeDescriptor>
+								<type name="Optional"/>
+							</typeDescriptor>
+						</plugin>
+						<plugin name="Another weather mod">
+							<description>For any weather mod that is not on this list.</description>
+							<files/>
+							<typeDescriptor>
+								<type name="Optional"/>
+							</typeDescriptor>
+						</plugin>
+					</plugins>
+				</group>
+			</optionalFileGroups>
+		</installStep>
+		<installStep name="Do you use the Alife mods by Damian Sirbu?">
+			<optionalFileGroups order="Explicit">
+				<group name="Do you use the Alife mods by Damian Sirbu?" type="SelectExactlyOne">
+					<plugins order="Explicit">
+						<plugin name="No">
+							<description>You do not use AlifeTactics, Alife Plus, Alife Guard, AlifeBalance or xlibs.
+
+If you add them later, this mod detects them on its own.</description>
+							<files/>
+							<typeDescriptor>
+								<type name="Optional"/>
+							</typeDescriptor>
+						</plugin>
+						<plugin name="Yes, with AlifeTactics">
+							<description>You use AlifeTactics and xlibs, with or without the others.
+
+AlifeTactics decides how enemies react to your footsteps, and the noise meter shows its distances.
+
+If AlifeTactics or xlibs is not running, a message in the game tells you.</description>
+							<files>
+								<folder source="options\alifetactics\gamedata" destination="gamedata" priority="1"/>
+							</files>
+							<typeDescriptor>
+								<type name="Optional"/>
+							</typeDescriptor>
+						</plugin>
+						<plugin name="Yes, but without AlifeTactics">
+							<description>You use Alife Plus, Alife Guard or AlifeBalance with xlibs, but not AlifeTactics.
+
+This mod decides how enemies react to your footsteps.
+
+If xlibs is not running, a message in the game tells you.</description>
+							<files>
+								<folder source="options\alife_without_tactics\gamedata" destination="gamedata" priority="1"/>
+							</files>
+							<typeDescriptor>
+								<type name="Optional"/>
+							</typeDescriptor>
+						</plugin>
+					</plugins>
+				</group>
+			</optionalFileGroups>
+		</installStep>
+	</installSteps>
+</config>

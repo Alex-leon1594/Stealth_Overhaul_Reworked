@@ -320,6 +320,18 @@ local function fog_mult(object_distance, tg)
 	return 1 - x ^ 1.5
 end
 
+--============ rain: a curtain between the eyes and the player ============
+-- Only when the player is the one being looked at: NPC fights keep their own rain rules (xr_combat_ignore).
+-- Nothing up close, up to 30% less detection from 50 m on in the heaviest rain.
+local RAIN_NEAR, RAIN_FAR = 10, 50   -- Metres: where the effect starts / is complete
+local RAIN_MAX = 0.3                 -- Share of the detection lost at RAIN_FAR and beyond
+
+local function rain_mult(object_distance)
+	if object_distance <= RAIN_NEAR or level_weathers.bLevelUnderground then return 1 end
+	local reach = math.min(1, (object_distance - RAIN_NEAR) / (RAIN_FAR - RAIN_NEAR))
+	return 1 - RAIN_MAX * reach * stealth_util.rain()
+end
+
 --============ experience: veterans notice more than rookies ============
 local rank_mult_t = {
 	novice = 0.85, trainee = 0.9, experienced = 0.95, professional = 1.0,
@@ -436,17 +448,17 @@ local function evaluate_visible(npc,who,time_delta,time_quant,luminocity,velocit
 	-- flashlights
 	local torch = db.actor:item_in_slot(10)  -- Actor's torch item
 	local flash = db.actor:item_in_slot(9)   -- Actor's detector item
-	local npc_torch = (npc_is_stalker and npc:object("device_torch"))  -- NPC's torch device
-	local who_torch = (who and IsStalker(who) and who:object("device_torch"))  -- Seen person's torch device
+	local npc_torch = npc_is_stalker and object_distance <= 25 and distance > 90 and npc:object("device_torch")  -- NPC's torch device: only counts this close
+	local who_torch = npcxnpc_flash and who and IsStalker(who) and who:object("device_torch")  -- Seen person's torch device
 	local who_dist = 20 / od_safe             -- Light falloff factor for the actor's light
 	local npc_dist = 10 / od_safe             -- Light falloff factor for the NPC's light
 
 	local luminocity_flash_r2 = luminocity    -- Base value the flash modifiers build on
 	local actor_torch_active = (who_is_actor and db.actor and ( (torch and torch:torch_enabled()) or (flash and (flash:section() == "device_flashlight") and db.actor:active_detector()) ))  -- Actor's own light is on
 	local luminocity_flash_actor_r2 = luminocity_flash_r2 + who_dist  -- Lit actor seen from afar: extra visibility
-	local npc_torch_active = (npc_torch and npc_torch:attachable_item_enabled() and (object_distance <= 25 and distance > 90))  -- NPC's torch active while the actor is far
+	local npc_torch_active = npc_torch and npc_torch:attachable_item_enabled()  -- NPC's torch is on
 	local luminocity_flash_npc_r2 = luminocity_flash_r2 + npc_dist  -- Lit NPC: slightly easier to see
-	local npc_to_npc_torch_active = npcxnpc_flash and who_torch and who_torch:attachable_item_enabled()  -- NPC lit by another NPC's torch
+	local npc_to_npc_torch_active = who_torch and who_torch:attachable_item_enabled()  -- NPC lit by another NPC's torch
 
 	luminocity_flash_r2 = (actor_torch_active or npc_to_npc_torch_active) and luminocity_flash_actor_r2 or luminocity_flash_r2  -- Apply the lit-actor boost
 	luminocity_flash_r2 = npc_torch_active and luminocity_flash_npc_r2 or luminocity_flash_r2  -- Apply the lit-NPC boost
@@ -463,7 +475,6 @@ local function evaluate_visible(npc,who,time_delta,time_quant,luminocity,velocit
 	camo_tot = clamp(camo_tot, 0.02, 1.0)            -- Keep it in a sane range
 	-- camo_tot is the share of the detection that is left: lower = better hidden (directions fixed by Expand)
 	if is_night then camo_tot = camo_tot / 1.3 end   -- Camo works better at night
-	camo_tot = camo_tot + (1 - camo_tot) * level.rain_factor() * 0.5  -- Rain washes out up to half of it
 	local camo_x = camo_checks and camo_tot or 1     -- Final camo multiplier (1 = no camo bonus)
 
 	local w = who_is_actor and db.actor and db.actor.get_total_weight and db.actor:get_total_weight() or 0  -- Actor's carried weight in kg
@@ -517,6 +528,8 @@ local function evaluate_visible(npc,who,time_delta,time_quant,luminocity,velocit
 	end
 
 	local fog = is_stalker and fog_mult(object_distance, time_global()) or 1  -- Weather fog between the eyes and the target
+
+	local rain = who_is_actor and rain_mult(object_distance) or 1  -- Rain hides the player, whatever he wears
 
 	local nervous_squad_mult = 1                     -- "Nervous squad" perception multiplier
 	if is_stalker and next(nervous_squads) then  -- Only when some squad is on edge
@@ -609,13 +622,6 @@ local function evaluate_visible(npc,who,time_delta,time_quant,luminocity,velocit
 		end
 	end
 
-	local npc_nvg_mult = 1                           -- NPC night-vision multiplier
-	if is_stalker and npc_nvg_on then  -- System enabled
-		if is_night and npc:object("device_nvg") and npc:object("device_nvg"):attachable_item_enabled() then  -- NPC wearing active NVG at night
-			npc_nvg_mult = 1.4                        -- They see 1.4x better
-		end
-	end
-
 	local alarm_until = npc_alive and (who_is_actor and alarm_boost or alarm_boost_npc)[npc_id]
 	local alarm = alarm_until and alarm_until > tg and 1.6 or 1  -- Alarmed NPC detects 1.6x faster while boosted
 
@@ -656,7 +662,7 @@ local function evaluate_visible(npc,who,time_delta,time_quant,luminocity,velocit
 	elseif who_is_actor and is_mutant then
 		notice_time = cfg.notice_time_mutant
 	end
-	local step_incr = math.max(0, Luminocity * Velocity * eq_dist * weight * crouch * danger_mult * camo_x * scheme_mult * comm_mult * nervous_squad_mult * adapt * glare * npc_nvg_mult * alarm * prox_boost * sight_mult * exp_mult * fog / notice_time + memory_factor + actor_marked)  -- FINAL visibility increment for this engine call
+	local step_incr = math.max(0, Luminocity * Velocity * eq_dist * weight * crouch * danger_mult * camo_x * scheme_mult * comm_mult * nervous_squad_mult * adapt * glare * alarm * prox_boost * sight_mult * exp_mult * fog * rain / notice_time + memory_factor + actor_marked)  -- FINAL visibility increment for this engine call
 	local rate = rate_factor(time_delta)  -- Same detection speed per second at any update rate
 	step_incr = step_incr * rate
 --===============================================
@@ -715,11 +721,11 @@ local function evaluate_visible(npc,who,time_delta,time_quant,luminocity,velocit
 			stealth_log.sample("spot_dist_m", object_distance)
 			stealth_log.sample("spot_time_s", started and (tg - started) / 1000 or 0)
 			stealth_log.log(string.format(
-				"Player spotted by %s (ID %d, %s, %s) at %.1f m after %s | light %.2f, velocity %.2f, dist %.2f, weight %.2f, crouch %.2f, camo %.2f, scheme %.2f, faction %.2f, rank %s %.2f, fog %.2f, alarm %.1f, prox %.2f, sight %s, memory %.1f, marked %s, rate %.2f, time to notice x%.2f | step %.2f/threshold %.0f",
+				"Player spotted by %s (ID %d, %s, %s) at %.1f m after %s | light %.2f, velocity %.2f, dist %.2f, weight %.2f, crouch %.2f, camo %.2f, scheme %.2f, faction %.2f, rank %s %.2f, fog %.2f, rain %.2f, alarm %.1f, prox %.2f, sight %s, memory %.1f, marked %s, rate %.2f, time to notice x%.2f | step %.2f/threshold %.0f",
 				npc:character_name() or npc:name(), nid, character_community(npc) or "unknown",
 				(ranks and ranks.get_obj_rank_name and ranks.get_obj_rank_name(npc)) or "unknown", object_distance,
 				(started and started < tg) and string.format("%.1f s of rising meter", (tg - started) / 1000) or "no build-up (instant)",
-				Luminocity, Velocity, eq_dist, weight, crouch, camo_x, scheme_mult, comm_mult, exp_name or "?", exp_mult, fog, alarm, prox_boost,
+				Luminocity, Velocity, eq_dist, weight, crouch, camo_x, scheme_mult, comm_mult, exp_name or "?", exp_mult, fog, rain, alarm, prox_boost,
 				sight_kind and string.format("%s %.2f", sight_kind, sight_mult) or "in range", memory_factor, actor_marked > 0 and "yes (hit unseen)" or "no", rate, notice_time, step_incr, thr), "VISION")
 			det_start[nid] = nil
 		end

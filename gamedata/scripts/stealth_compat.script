@@ -5,7 +5,8 @@
 -- wins, silently: a lower-priority Stealth Overhaul Reworked would run with someone else's vision
 -- or danger script. On the first update of each session this module checks that every script
 -- of the mod is really ours, that the original addon is not active and that our texts are
--- loaded, and tells the player what to fix (news tip + log).
+-- loaded, and tells the player what to fix (news tip + log). It also checks that the weather mod
+-- and the Alife mods chosen in the installer are running.
 
 STEALTH_REWORKED = true
 
@@ -15,7 +16,7 @@ OWN_SCRIPTS = {
 	"visual_memory_manager", "xr_danger", "xr_combat_ignore", "stealth_mcm", "stealth_nvg",
 	"trans_outfit", "stealth_hud", "stealth_log", "stealth_meet", "stealth_noise",
 	"stealth_takedown", "stealth_ui", "stealth_util", "stealth_scent", "stealth_blood",
-	"stealth_blame",
+	"stealth_blame", "stealth_setup_weather", "stealth_setup_alife",
 }
 
 -- File shipped only by the original Stealth Overhaul (xcvb), which this mod replaces. Its light
@@ -32,6 +33,7 @@ local FALLBACK = {   -- English, used when our own texts are the ones missing
 	st_stealth_compat_replaced = "Stealth Overhaul Reworked: another mod replaces %s. Move Stealth Overhaul Reworked to the bottom of the MO2 mod list (highest priority, it must win).",
 	st_stealth_compat_original = "Stealth Overhaul Reworked: the original Stealth Overhaul (xcvb) is active. Disable it in MO2: this mod replaces it.",
 	st_stealth_compat_text = "Stealth Overhaul Reworked: another mod replaces its texts (ui_st_stealth.xml), so new MCM options show raw names. Place Stealth Overhaul Reworked below translation packs in the MO2 mod list (higher priority).",
+	st_stealth_compat_setup = "Stealth Overhaul Reworked: these mods chosen in the installer are not running: %s. Enable them, or install Stealth Overhaul Reworked again and choose what you use.",
 }
 
 local function text(id)
@@ -70,6 +72,26 @@ local function texts_overridden()
 	return game.translate_string(TEXT_PROBE) == TEXT_PROBE
 end
 
+local function setup_missing()
+	-- Mods chosen in the installer that are not running
+	local out = {}
+	local w, fs = stealth_setup_weather, getFS and getFS()
+	if w and w.PROBES and fs then
+		local found = false
+		for _, p in ipairs(w.PROBES) do
+			local ok, f = pcall(fs.exist, fs, p[1], p[2])
+			if not ok or (f ~= nil and f ~= false and f ~= 0) then found = true end  -- Cannot tell: no warning
+		end
+		if not found then out[1] = w.NAME end
+	end
+	for script, name in pairs(stealth_setup_alife and stealth_setup_alife.EXPECTED or {}) do
+		local ok, mod = pcall(function() return _G[script] end)
+		if ok and mod == nil then out[#out + 1] = name end
+	end
+	table.sort(out)
+	return out
+end
+
 function check()
 	-- Returns the list of messages to show (empty when everything is in place)
 	local msgs = {}
@@ -84,6 +106,11 @@ function check()
 	end
 	if texts_overridden() then
 		msgs[#msgs + 1] = {text("st_stealth_compat_text"), "texts overridden: " .. TEXT_PROBE .. " does not translate"}
+	end
+	local missing = setup_missing()
+	if #missing > 0 then
+		local list = table.concat(missing, ", ")
+		msgs[#msgs + 1] = {string.format(text("st_stealth_compat_setup"), list), "chosen in the installer but not running: " .. list}
 	end
 	return msgs
 end

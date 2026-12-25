@@ -6,7 +6,6 @@ STEALTH_REWORKED = true  -- Marker checked by stealth_compat.script (this file i
 stealth_nvg_ps = {}
 local particles_t = {}
 local allow_upd = false
-local nvg_dbg = false
 local last_update = 0
 local last_prune = 0
 -- stealth_nvg_ps: npc id -> true (owns NVG) / false (rolled, no NVG). The roll is
@@ -278,11 +277,6 @@ end
 
 function load_state(m_data)
 	stealth_nvg_ps = m_data.stealth_nvg_ps or {}
-end
-
-function pr(...)
-	if not nvg_dbg then return end
-	printf(...)
 end
 
 function on_game_start()

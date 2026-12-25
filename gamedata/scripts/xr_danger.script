@@ -76,20 +76,6 @@ end
 -----------------------------------------------------------------------------
 -- 																PRIVATE
 -----------------------------------------------------------------------------
-local function get_danger_name(best_danger)
-	local best_danger_object = best_danger:object()
-	local bd_type = best_danger:type()
-
-	if bd_type ~= danger_object.grenade and best_danger:dependent_object() ~= nil then
-		best_danger_object = best_danger:dependent_object()
-	end
-
-	if best_danger_object == nil then
-		return "none"
-	end
-	return best_danger_object:name()
-end
-
 function get_danger_time(danger,npc)
 	if (danger:type() == danger_object.entity_corpse) then
 		local corpse_object = danger:object()
@@ -119,6 +105,13 @@ local function check_script_danger(id)
 		end
 	end
 	return false
+end
+
+-- A noise to look into (stealth_noise.investigate) names no attacker, and counts by itself: the engine sees no danger in a
+-- dropped item, or still remembers an old one. The stamp of a hit names one and does not: anomalies and radiation leave it too.
+-- Not on a camper post (snipers, lookouts): xr_camper locks the danger action, so he would freeze with nothing to do.
+local function has_noise_stamp(id)
+	return check_script_danger(id) and not script_danger[id].id and db.storage[id].active_scheme ~= "camper"
 end
 
 -- Row value of a danger type as a number (the actor has his own rows); 0 for a missing row.
@@ -214,8 +207,7 @@ end
 local function remember_danger(npc, bd_type, who_id)
 	local st = db.storage[npc:id()]
 	if not st or npc:best_enemy() then return end
-	if xr_combat_ignore and (xr_combat_ignore.is_peaceful_npc and xr_combat_ignore.is_peaceful_npc(npc)
-		or xr_combat_ignore.npc_in_safe_zone and xr_combat_ignore.npc_in_safe_zone(npc)) then return end
+	if xr_combat_ignore and xr_combat_ignore.is_peaceful_npc and xr_combat_ignore.is_peaceful_npc(npc) then return end
 	local known_until = time_global() + row_number(npc, DangerInertion, DangerInertionActor, bd_type, who_id == AC_ID)
 	if st.stealth_known_until and st.stealth_known_until > known_until then return end
 	st.stealth_known_until = known_until
@@ -250,7 +242,7 @@ local function npc_on_hear_callback(npc,who_id,s_type,dist,sound_power,sound_pos
 
 	--utils_data.debug_write("xr_danger:hear_callback",true)
 	
-	if (IsWounded(npc) or character_community(npc) == "zombied" or (xr_combat_ignore and xr_combat_ignore.is_peaceful_npc and xr_combat_ignore.is_peaceful_npc(npc)) or (xr_combat_ignore and xr_combat_ignore.npc_in_safe_zone and xr_combat_ignore.npc_in_safe_zone(npc))) then
+	if (IsWounded(npc) or character_community(npc) == "zombied" or (xr_combat_ignore and xr_combat_ignore.is_peaceful_npc and xr_combat_ignore.is_peaceful_npc(npc))) then
 		return
 	end
 	
@@ -296,12 +288,6 @@ local function npc_on_hit_callback(npc,amount,local_direction,who,bone_index)
 	set_script_danger(npc, 7000, who and who.id and who:id(), who and who.position and vector():set(who:position()))
 end
 
-local function get_rand_vertex(npc,vo)
-	local dir = npc:position():sub(vo:position())
-	dir = vector_rotate_y(dir,math_random(MinVectorRotateY,MaxVectorRotateY))
-	return vo:vertex_in_direction(vo:level_vertex_id(),dir,math_random(MinDistance,MaxDistance))
-end
-
 local function danger_in_radius(npc,best_danger,bd_type)
 	local actor_related = is_actor_danger(best_danger)
 	local src = (actor_related and DangerIgnoreActor or DangerIgnore)[ bd_types[bd_type] ]
@@ -339,7 +325,7 @@ local function is_danger(npc, best_danger)
 		return danger_in_radius(npc, best_danger, bd_type)
 	end
 
-	if (xr_combat_ignore and xr_combat_ignore.is_peaceful_npc and xr_combat_ignore.is_peaceful_npc(npc)) or (xr_combat_ignore and xr_combat_ignore.npc_in_safe_zone and xr_combat_ignore.npc_in_safe_zone(npc)) then
+	if (xr_combat_ignore and xr_combat_ignore.is_peaceful_npc and xr_combat_ignore.is_peaceful_npc(npc)) then
 		return false
 	end
 
@@ -434,7 +420,7 @@ end
 
 local function eval_danger(self)
 	local npc = self.object
-	if (xr_combat_ignore and xr_combat_ignore.is_peaceful_npc and xr_combat_ignore.is_peaceful_npc(npc)) or (xr_combat_ignore and xr_combat_ignore.npc_in_safe_zone and xr_combat_ignore.npc_in_safe_zone(npc)) then
+	if (xr_combat_ignore and xr_combat_ignore.is_peaceful_npc and xr_combat_ignore.is_peaceful_npc(npc)) then
 		return false
 	end
 	local danger = npc:best_danger()
@@ -443,11 +429,12 @@ local function eval_danger(self)
 	SendScriptCallback("npc_on_eval_danger", self.object, flags)
 	if flags.ret_value == false then return false end
 	
+	if has_noise_stamp(npc:id()) and not IsWounded(npc) then return true end
+
 	if not (danger) then
 		return false
 	end
 
-	local id = npc:id()
 	local tg = time_global()
 	local bd_type = danger:type()
 
@@ -806,16 +793,16 @@ function action_danger:execute()
 	--utils_data.debug_write("BEFORE scripted_danger_action_planner",true)
 	local npc = self.object
 
-	local best_danger = npc:best_danger()
-	if not (best_danger) then
-		return
-	end
-	
 	if (check_script_danger(npc:id())) then
 		script_action_danger_scripted(npc,self.a)
 		return
 	end
-	
+
+	local best_danger = npc:best_danger()
+	if not (best_danger) then
+		return
+	end
+
 	if (npc:path_type() ~= game_object.level_path) then 
 		npc:set_path_type(game_object.level_path)
 	end
@@ -883,15 +870,10 @@ function evaluator_check_danger:evaluate()
 		return false
 	end
 
-	if (xr_combat_ignore and xr_combat_ignore.is_peaceful_npc and xr_combat_ignore.is_peaceful_npc(self.object)) or (xr_combat_ignore and xr_combat_ignore.npc_in_safe_zone and xr_combat_ignore.npc_in_safe_zone(self.object)) then
+	if (xr_combat_ignore and xr_combat_ignore.is_peaceful_npc and xr_combat_ignore.is_peaceful_npc(self.object)) then
 		return false
 	end
 
-	local bd = self.object:best_danger()
-	if not (bd) then
-		return false
-	end
-	
 	local id = self.object:id()
 	if not (db.storage[id].danger_flag) then 
 		return false 
@@ -899,6 +881,11 @@ function evaluator_check_danger:evaluate()
 	
 	if (check_script_danger(id)) then
 		return true 
+	end
+
+	local bd = self.object:best_danger()
+	if not (bd) then
+		return false
 	end
 
 	local bd_type = bd:type()

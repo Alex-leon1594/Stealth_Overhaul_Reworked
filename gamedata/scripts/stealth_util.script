@@ -17,6 +17,13 @@ function alive(obj)
 	return ok and res or false
 end
 
+function rain()
+	-- How hard it rains, 0..1. Weather mods use different scales: the one chosen in the installer
+	-- says which rain_density counts as a downpour (stealth_setup_weather.script).
+	local full = stealth_setup_weather and stealth_setup_weather.FULL_RAIN or 1
+	return math.max(0, math.min(1, (level.rain_factor() or 0) / full))
+end
+
 function is_hostile_to_actor(npc)
 	-- True when the NPC's engine relation to the actor is ENEMY (hostile only).
 	-- Neutrals and friends return false: they must not hunt the player for noises.
@@ -24,19 +31,4 @@ function is_hostile_to_actor(npc)
 	if not (npc and actor) then return false end
 	local ok, rel = pcall(npc.relation, npc, actor)
 	return ok and rel == game_object.enemy
-end
-
-function is_ally_of_actor(npc)
-	-- True when the NPC's goodwill toward the actor is FRIENDS or higher, or it travels
-	-- in the actor's squad (escort/companion, regardless of goodwill).
-	local actor = db.actor
-	if not (npc and actor) then return false end
-	local ok, gw = pcall(npc.general_goodwill, npc, actor)
-	if ok and gw and gw >= (game_relations and game_relations.FRIENDS or 1000) then
-		return true
-	end
-	local ok2, squad = pcall(npc.get_squad, npc)
-	if not (ok2 and squad) then return false end
-	local ok3, my_squad = pcall(actor.get_squad, actor)
-	return ok3 and my_squad ~= nil and my_squad == squad
 end

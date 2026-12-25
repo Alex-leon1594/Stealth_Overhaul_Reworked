@@ -1,0 +1,11 @@
+-- Stealth Overhaul Reworked: weather mod chosen in the installer (Melancholy Weathers)
+-- The installer replaces this file (options/*/gamedata/scripts). Read by stealth_util and stealth_compat.
+
+STEALTH_REWORKED = true  -- Marker checked by stealth_compat.script (this file is Stealth Overhaul Reworked's own)
+
+NAME = "Melancholy Weathers"
+FULL_RAIN = 0.7  -- rain_density of a downpour: where its own storms start (its rain averages 0.5, Anomaly's 0.7)
+PROBES = {       -- Any of these files means that it is active
+	{"$game_scripts$", "pipnik_level_environment_droplets.script"},
+	{"$game_config$", "environment\\weathers\\w_dream1.ltx"},
+}

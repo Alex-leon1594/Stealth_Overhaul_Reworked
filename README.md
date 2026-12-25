@@ -18,6 +18,7 @@ Based on the classic addon **«Stealth 2.0.1»** (by xcvb), extended with a full
   - **Snipers on their post** (`camper` scheme with `sniper = true`) and NPCs carrying a **scoped weapon** (`long_sight_scoped`) keep the full 160 m. Snipers on post also detect 1.3x faster.
   - NPCs already engaged with you (fighting you, alarmed by a squadmate, or who saw you in the last minute) are not limited.
   - **Fog** follows the live weather's `fog_distance`: `1 − (d / fog_distance)^1.5` (MCM `fog`). In thick fog (150 m) a target keeps 86% at 40 m, 61% at 80 m and 28% at 120 m; on a clear day almost nothing changes. No effect underground.
+  - **Rain** hides you from stalkers and mutants, whatever you wear: nothing within 10 m, up to 30% less detection from 50 m on in the heaviest rain. It only applies when they look at you, so NPC-vs-NPC perception does not change. No effect underground.
   - **Rank** (`rank_perception`): novice 0.85x, trainee 0.9x, experienced 0.95x, professional 1.0x, veteran 1.05x, expert 1.1x, master 1.15x, legend 1.2x.
   - Fog and rank apply to every stalker observer, so NPCs also lose each other in fog.
 - **Footstep noise system** (`stealth_noise.script`)
@@ -27,6 +28,7 @@ Based on the classic addon **«Stealth 2.0.1»** (by xcvb), extended with a full
   - NPCs investigate noise (threat_danger logic / danger system) — subtle sounds make them curious, loud ones alert them.
   - By default **only hostile factions** investigate your noise, raise alarms and appear on the HUD — neutral and friendly NPCs ignore footsteps, item drops and gunshot noise unless attacked and made hostile.
   - Dropping items makes noise (10 m) when they actually land on the ground.
+  - Stalkers controlled by a quest or another script, or told by their quest not to fight you, ignore noises and mutant alarms, so scripted scenes are not interrupted.
   - With AlifeTactics installed (`noise_handoff`, default ON), hostile footstep alerts are left to AT and the noise meter shows AT's own radius (5 m per step, sprint ×1.6, crouched movement silent, surface and rain factors).
 - **Squad alarm propagation** (`visual_memory_manager.script`)
   - When an NPC spots you, nearby squad members (within 200 m) get an alarm boost (×1.6 detection, MCM `squad_alarm` and `squad_alert_dur`).
@@ -34,13 +36,13 @@ Based on the classic addon **«Stealth 2.0.1»** (by xcvb), extended with a full
 - **NPC muzzle flashes** (ported from *NPC's can't see through foliage 1.8.2*)
   - NPCs that fire a non-silenced weapon become highly visible for 0.2 s (×7 detection) — you can spot shooters in the dark.
 - **Terrain-dependent camouflage** (ported from *NPC's can't see through foliage 1.8.2*)
-  - Ghillie outfits only grant their camo bonus on natural terrain (earth, dirt, grass, bush), tracked via the `actor_on_footstep` callback. Camouflage works while you stand still, 30 m or more away; it hides you better at night, and heavy rain washes out up to half of it.
+  - Ghillie outfits only grant their camo bonus on natural terrain (earth, dirt, grass, bush), tracked via the `actor_on_footstep` callback. Camouflage works while you stand still, 30 m or more away; it hides you better at night.
 - **Dynamic campfire lighting** (`visual_memory_manager.script`, ported from *NPC's can't see through foliage 1.8.2*)
   - NPCs/monsters standing within 7 m of a burning campfire get +0.4 luminosity — targets near fires are easier to spot (no longer a static constant).
 - **Stealth HUD** (`stealth_hud.script`, fed by the detection model in `stealth_ui.script`)
   - **Threat indicators:** an arc on a ring around the crosshair for every hostile NPC or monster that is noticing you, pointing towards them. The arc fills from its centre outwards as their detection rises — white (noticing) → amber (searching: alarm, investigating a noise, or after you without seeing you) → red (they see you, with a pulse when it happens). Detection below `hud_notice_min` and enemies busy fighting someone else are not shown until they see you. Up to 8 at once, most urgent first; closer threats draw stronger.
   - **Stealth panel:** status line (HIDDEN / SUSPICIOUS / SEARCHING / COMPROMISED, with hysteresis so it never flickers), a segmented **visibility** meter (how lit you are; amber while your torch is on) and a segmented **noise** meter that pulses with every footstep.
-  - **Hearing marker:** a small marker under the noise meter sits at the distance of the nearest hostile. When your noise reaches it, that NPC hears you (meter turns amber; red when you are close enough for a high alert) — the same thresholds the noise system uses.
+  - **Hearing marker:** a small marker under the noise meter sits at the distance of the nearest hostile. When your noise reaches it, that NPC hears you (meter turns amber; red when you are close enough for a high alert, never while crouched) — the same thresholds the noise system uses.
   - The meter follows the real detection: it adds up while an enemy has a line of sight to you and empties about half a second after it breaks, because the enemy starts again from zero. While a stalker only looks to the side it holds for up to 5 seconds: he picks up where he left off. Companions and friendly squads never appear.
   - MCM: panel on/off (`icon`), indicators on/off (`hud_indicators`), size (`hud_scale`), opacity (`hud_opacity`), threat indicator size and opacity on their own (`hud_ind_scale`, `hud_ind_opacity`), worn or clean textures (`hud_worn`), auto-hide when calm (`hud_autohide`), position (`icon_x` / `icon_y`). The noise meter can be hidden (`noise_bar`) or toggled in-game with `noise_bar_key` (default F8).
   - Correct proportions on 4:3, 16:9 and 21:9 (sizes are aspect-corrected at runtime).
@@ -79,7 +81,7 @@ Based on the classic addon **«Stealth 2.0.1»** (by xcvb), extended with a full
 - **Compatibility check** (`stealth_compat.script`)
   - A few seconds after a save loads, it checks that every script and text of the mod is its own and that the original Stealth Overhaul is not active. Problems are shown on screen with the fix and logged.
 - **Danger system refinement** (`xr_danger.script`)
-  - Dangers caused by the player persist longer and are never ignored by distance.
+  - Dangers caused by the player have their own reaction distances and durations.
   - Hidden corpses no longer trigger danger events.
 
 ## Requirements
@@ -91,13 +93,22 @@ Based on the classic addon **«Stealth 2.0.1»** (by xcvb), extended with a full
 
 ## Installation
 
-1. Copy the `gamedata` folder into your Anomaly root directory (overwrite when asked).
-2. If you use GAMMA/MO2: install the archive as a normal mod or place `gamedata` manually.
-   **Disable the original "Stealth Overhaul - xcvb" (Stealth 2.0.1) in MO2**: this mod replaces it, and GAMMA ships it enabled. Its light gem would draw on top of the new HUD, and its full copies of `m_stalker.ltx`, `m_stalker_zombied.ltx` and `xr_danger.ltx` are superseded by this mod's DLTX patches.
+1. **With Mod Organizer 2 (recommended):** install the archive. The installer asks three questions:
+
+   | Question | What it changes |
+   |---|---|
+   | Anomaly or GAMMA | How far away stalkers react to gunshots, fights and bodies. With GAMMA, its own distances are used, and those of gunshots and fights shrink in the rain. |
+   | Weather mod: Atmospherics 2.69, Melancholy Weathers or another | How much rain counts as heavy rain. Rain is lighter on average in Melancholy Weathers, so with its option it counts about 40% more, up to the same maximum. |
+   | Alife mods by Damian Sirbu | A message in the game tells you if AlifeTactics or xlibs is not running. The mod works with them whatever you answer: it detects them on its own. |
+
+   When you update, choose **Replace** and answer again: MO2 does not remember the answers. Install the mod again too if you change your weather mod.
+
+   **Without MO2:** copy the `gamedata` folder into your Anomaly root directory (overwrite when asked). Then copy the `gamedata` folder of each option you need on top: `options/gamma`, `options/atmospherics` or `options/melancholy`, and `options/alifetactics` or `options/alife_without_tactics`.
+2. If you use GAMMA: **disable the original "Stealth Overhaul - xcvb" (Stealth 2.0.1) in MO2**: this mod replaces it, and GAMMA ships it enabled. Its light gem would draw on top of the new HUD, and its full copies of `m_stalker.ltx`, `m_stalker_zombied.ltx` and `xr_danger.ltx` are superseded by this mod's DLTX patches.
 3. Check the [incompatible mods and load order](#incompatible-mods-and-load-order) below. In MO2's mod list, the mod **lower** in the list has the **higher** priority and wins; Stealth Overhaul Reworked must win over every mod listed there.
 4. Launch the game — the mod is configured by default with all new mechanics **enabled**.
 
-> A few seconds after loading a save, the mod checks its own files. If another mod replaces one of its scripts or texts, or the original Stealth Overhaul is still active, a message on screen names the problem and how to fix it (also written to `stealth_overhaul.log` if `Logging` is on). No message means everything is in place.
+> A few seconds after loading a save, the mod checks its own files. If another mod replaces one of its scripts or texts, the original Stealth Overhaul is still active, or a mod you chose in the installer is not running, a message on screen names the problem and how to fix it (also written to `stealth_overhaul.log` if `Logging` is on). No message means everything is in place.
 
 ## Configuration (MCM)
 
@@ -190,7 +201,9 @@ gamedata/scripts/
 ├── trans_outfit.script           Empty stub for `timer_trans` (bind_stalker compatibility)
 ├── xr_danger.script              Danger system, actor-related dangers
 ├── xr_combat_ignore.script       Peaceful NPC protection, early distance optimization
-├── stealth_util.script           Shared helpers (safe alive check, hostility/ally checks)
+├── stealth_util.script           Shared helpers (safe alive check, hostility check, how hard it rains)
+├── stealth_setup_weather.script  Weather mod chosen in the installer
+├── stealth_setup_alife.script    Alife mods chosen in the installer
 └── stealth_mcm.script            MCM options
 
 gamedata/configs/
@@ -248,7 +261,7 @@ Compatible with the GAMMA Alife pack (updated for **AlifeTactics 1.3.0** and **x
   - AT's knife-miss alert and this mod's takedown coexist: a takedown kills the target, so AT finds no living target to alert.
 - **Useful Idiots** (GAMMA's *450- Useful Idiots*) — replaces `xr_combat_ignore.is_enemy` at runtime. Its unlocalizer (`unlocalizer_idiots.ltx`) also makes some of `xr_danger`'s local functions public, and it then replaces `is_danger` and `get_danger_time`.
   - Combat range and enemy memory therefore follow Useful Idiots' rules (`mod_xr_combat_ignore_z_idiots.ltx`: 108 m against stalkers, 84 m against monsters, shorter at night and in rain; unseen enemies are forgotten after 90 s or beyond 160 m).
-  - The stealth rules are unaffected. Hidden corpses, service NPCs and safe zones are checked in this mod's danger evaluator before `is_danger` is called, and Useful Idiots does not touch that evaluator. When you are seen is still decided by this mod's vision system.
+  - Two rules of this mod live in the function it replaces, so they do not apply with it: the 30 m limit of companions in stealth mode and the 100 m around an emission shelter. The other stealth rules are unaffected. Hidden corpses, service NPCs and safe zones are checked in this mod's danger evaluator before `is_danger` is called, and Useful Idiots does not touch that evaluator. When you are seen is still decided by this mod's vision system.
 - **GAMMA Anti-Stutter** (third-party) — replaces `stealth_log.log`, `info`, `debug` and `warn` with empty functions. Since v5.41 this mod puts them back (see the log section). Its other fixes do not affect this mod.
 - **Anti-Lag for GAMMA**
   - **v0.58:** compatible in any load order. It ships none of this mod's files.
@@ -286,16 +299,26 @@ The log and the STATS block are off by default. When reporting a problem, turn o
 
 ### 2026-12-24 — v5.44: Patch Notes
 
-This update adds difficulty presets, makes nights darker for your enemies, gives the bodies you leave behind real consequences, and fixes camouflage and the detection meter.
+This update adds an installer and difficulty presets, makes nights darker for your enemies, gives the bodies you leave behind real consequences, and fixes camouflage and the detection meter.
+
+#### Installation
+- Added an installer for Mod Organizer 2. It asks about your game, your weather mod and your Alife mods. Choose again each time you update: MO2 does not remember your answers.
+  - **Anomaly or GAMMA:** with GAMMA, stalkers now react to gunshots, fights and bodies at GAMMA's own distances, and those of gunshots and fights shrink in the rain. For example, enemies react to your gunshots from up to 75 m, 50 m in the rain and 30 m in heavy rain. Previously, it was 200 m (94 m with AlifeTactics) in any weather. With Anomaly, nothing changes.
+  - **Weather mod:** Atmospherics 2.69, Melancholy Weathers or another. Rain is lighter on average in Melancholy Weathers, so there it now counts about 40% more, up to the same maximum, when it hides you, covers your footsteps and washes away your scent. AlifeTactics keeps its own rain rules for footsteps.
+  - **Alife mods by Damian Sirbu:** if you use AlifeTactics or xlibs, a message in the game tells you when they are not running.
 
 #### Gameplay
 - Reduced how well NPCs and mutants see you at night (21:00 to 4:00). Night brightness is now 2.25 instead of 3.5, so they usually need two to three times longer to notice you at night. Daytime detection is unchanged.
 - Fixed an issue where the same light made you easier to see at night than by day.
-- Fixed camouflage working the wrong way round: it now hides you better at night, and heavy rain washes out up to half of it.
+- Rain now makes you harder to see for stalkers and mutants, whatever you wear: up to 30% less detection from 50 m on in the heaviest rain, and no effect within 10 m. Previously, rain only affected your noise, your scent and your camouflage.
+- Fixed camouflage hiding you worse at night instead of better. Rain no longer affects it.
 - Fixed the ghillie suit camouflaging you on any surface. It now works only on natural ground: earth, grass and bushes.
+- Fixed asphalt counting as quiet ground. Your footsteps on it now carry 1.5 times farther, the same as on concrete. AlifeTactics keeps its own surface rules.
 
 #### HUD & Interface
 - Changed the detection meter to match the real detection. It fills steadily while an enemy has a line of sight to you and empties about half a second after you break it. If a stalker only looks to the side, it holds for up to 5 seconds. Previously, it faded while the enemy was still noticing you, so you could be spotted before it was full.
+- Fixed older saves undoing your last choice with the noise meter hotkey. With MCM, the meter now stays on or off as you left it.
+- Added Spanish and Russian translations for the "Silent takedown" message.
 
 #### AI
 - Fixed neutral squads almost never reacting when they caught the killer. If a stalker investigating the body of someone from his own faction sees you and you killed him, his squad now turns hostile. Previously, they stayed neutral in nearly every case. Traders, quest characters and companions never turn.
@@ -306,6 +329,10 @@ This update adds difficulty presets, makes nights darker for your enemies, gives
   - Each squad forgives you only once.
   - Hostility from enemy factions or quests does not change.
 - Added on-screen messages when squads turn hostile, when they calm down (and how long the rest still need), when being seen starts the wait again and when a squad will not forgive you.
+- Fixed noises and mutant alarms pulling stalkers away from quest scenes. Those controlled by a quest or another script, or told not to fight you, now ignore them.
+- Fixed stalkers ignoring dropped items, mutant alarms and footsteps close to them when AlifeTactics is not installed. They now move and aim at where it came from for about 8 seconds. Previously, in most cases only the HUD showed the alert. Crouched steps never alert them, and those on sniper and lookout posts keep watching from there.
+- Fixed stalkers sheltering from an emission ignoring you beyond 25 m from their shelter. They now attack you up to 100 m from it. Useful Idiots, included in GAMMA, keeps its own distances.
+- Fixed companions in stealth mode fighting the wrong enemies. They now fight enemies within 30 m and ignore farther ones, unless those are already fighting you, and enemies treat them the same way. Previously, it was the other way around. Use the "Ignore Combat" order if you do not want them to shoot. Useful Idiots, included in GAMMA, keeps its own rules here too.
 - Fixed "NPC night vision" not turning off completely. Switching it off now also removes the dots at the eyes and gives those stalkers their headlamps back.
 - Limited "Memory", "Strength of NPC night vision" and the alarm durations to how enemies detect you. They no longer affect fights between NPCs.
 
@@ -321,7 +348,7 @@ This update adds difficulty presets, makes nights darker for your enemies, gives
 - Removed the three armour visibility sliders. Armour keeps its default values, and "Armour and weight" now controls the overall effect.
 
 #### Credits
-- Special thanks to Expand for designing the presets and the fixes in this update.
+- Special thanks to Expand for designing the presets, the darker nights and the fixes to camouflage, the detection meter and NPC night vision.
 
 ### 2026-12-22 — v5.43.1: Patch Notes
 
@@ -762,7 +789,7 @@ Internal quality pass — no gameplay changes, no save compatibility breaks.
 
 - **xcvb** — original Stealth 2.0.1 addon
 - **xcvb** — blood pool and bloody footprint textures from *Blood pools with trails and steps* (<https://www.moddb.com/mods/stalker-anomaly/addons/blood-pools-with-trails-and-steps>)
-- **Expand** — v5.41 fixes: blood scent distance, noise alerts, HUD with revival mods, NPC night vision; v5.43: HUD display rules, mutant sound limits, monster alarm; v5.43.1: detection balance and settings
+- **Expand** — v5.41 fixes: blood scent distance, noise alerts, HUD with revival mods, NPC night vision; v5.43: HUD display rules, mutant sound limits, monster alarm; v5.43.1: detection balance and settings; v5.44: presets, darker nights, and camouflage, detection meter and NPC night vision fixes
 - **Alundaio** — NPC muzzle flash, terrain camo and campfire lighting ported from *NPC's can't see through foliage 1.8.2 DLTX*
 - Addon page: <https://www.moddb.com/mods/stalker-anomaly/addons/stealth1>
 

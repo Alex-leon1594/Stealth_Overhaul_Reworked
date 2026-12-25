@@ -82,6 +82,20 @@ local function report_rejection(tg, source, crouched, near, reason, extra)
 		reason, extra or "", crouched and "" or " (actor not crouched)")
 end
 
+local TEXT_FALLBACK = {
+	st_stealth_takedown = "Silent takedown",
+	st_stealth_corpse_hiding = "Hiding the body",
+	st_stealth_corpse_hidden = "Body hidden",
+	st_stealth_corpse_interrupted = "You are seen: hiding interrupted",
+	st_stealth_corpse_uncovered = "The body is no longer hidden",
+	st_stealth_corpse_found = "Someone found a hidden body",
+}
+local function text(id)
+	local t = game and game.translate_string and game.translate_string(id)
+	if not t or t == id then return TEXT_FALLBACK[id] or id end
+	return t
+end
+
 local function try_takedown(source)
 	local tg = time_global()
 	if tg < takedown_cd then return end
@@ -167,7 +181,7 @@ local function try_takedown(source)
 	stealth_log.count("takedowns")
 	corpses[best:id()] = {hidden = false, t = time_global()}
 	takedown_cd = tg + 1000
-	news_manager.send_tip(db.actor, "Silent takedown", 0, nil, 1500)
+	news_manager.send_tip(db.actor, text("st_stealth_takedown"), 0, nil, 1500)
 	notify_silent_kill(best)
 	local victim_name = best:character_name() or best:name()
 	local victim_comm = character_community(best) or "unknown"
@@ -219,19 +233,6 @@ local hide_key_down = false
 hiding = nil                  -- {id, progress, last_t} while the hide key is held on a body
 local blocked_until = 0
 local last_scan = 0
-
-local TEXT_FALLBACK = {
-	st_stealth_corpse_hiding = "Hiding the body",
-	st_stealth_corpse_hidden = "Body hidden",
-	st_stealth_corpse_interrupted = "You are seen: hiding interrupted",
-	st_stealth_corpse_uncovered = "The body is no longer hidden",
-	st_stealth_corpse_found = "Someone found a hidden body",
-}
-local function text(id)
-	local t = game and game.translate_string and game.translate_string(id)
-	if not t or t == id then return TEXT_FALLBACK[id] or id end
-	return t
-end
 
 local function show_msg(msg, secs)
 	if actor_menu and actor_menu.set_msg then

@@ -1,0 +1,41 @@
+; Stealth Overhaul - Reworked: DLTX patch for xr_danger parameters, GAMMA version
+;
+; Installed when the player chooses GAMMA. Same as the Anomaly version (gamedata/configs/ai_tweaks), but the
+; distances ([danger_object], [danger_object_actor]) are GAMMA's own: most shrink in the rain, some at night.
+; Only the hit/sound/visual rows are deleted there, as AlifeTactics does (see the Anomaly version).
+
+![danger_inertion]
+grenade                         = 50000
+entity_corpse                   = 120000
+entity_attacked                 = 50000
+attacked                        = 50000
+bullet_ricochet                 = 120000
+enemy_sound                     = 75000
+attack_sound                    = 50000
+entity_death                    = 50000
+!hit
+!sound
+!visual
+
+![danger_object]
+!hit
+!sound
+!visual
+
+@[danger_inertion_actor]
+grenade                         = 40000
+entity_corpse                   = 120000
+entity_attacked                 = 126000
+attacked                        = 120000
+bullet_ricochet                 = 50000
+enemy_sound                     = 55000
+attack_sound                    = 40000
+entity_death                    = 50000
+!hit
+!sound
+!visual
+
+@[danger_object_actor]
+!hit
+!sound
+!visual

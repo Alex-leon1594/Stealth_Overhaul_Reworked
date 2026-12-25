@@ -224,7 +224,7 @@ function is_enemy(obj,enemy,no_memory)
 		-- If companion is in stealth mode then ignore combat greater than 30m unless enemy is in combat with actor
 		if (obj:has_info("npcx_beh_substate_stealth") or enemy:has_info("npcx_beh_substate_stealth")) then 
 			if not (fighting_with_actor_npcs[id] or fighting_with_actor_npcs[ene_id]) then 
-				if (enemy:position():distance_to_sqr(obj:position()) < 900) then 
+				if (enemy:position():distance_to_sqr(obj:position()) > 900) then  -- was < 900: the opposite of the rule above
 					return false
 				end
 			end
@@ -239,9 +239,7 @@ function is_enemy(obj,enemy,no_memory)
 				if (npc_job and npc_job.job_type_id == 2) then
 					local alife_task = npc_job.alife_task
 					if (alife_task) then 
-						if (is_actor and enemy:position():distance_to_sqr(alife_task:position()) > 10000) then 
-							return false 
-						elseif (enemy:position():distance_to_sqr(alife_task:position()) > 625) then
+						if (enemy:position():distance_to_sqr(alife_task:position()) > (is_actor and 10000 or 625)) then
 							return false
 						end
 					end

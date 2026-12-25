@@ -343,8 +343,9 @@ local function world_line()
 	pcall(function() weather = level_weathers.get_weather_manager():get_curr_weather_preset() end)
 	pcall(function() local o = db.actor:item_in_slot(7); if o then outfit = o:section() end end)
 	pcall(function() faction = get_actor_true_community and get_actor_true_community() or character_community(db.actor) end)
-	return fmt("Level: %s | Renderer: %s | Weather: %s | Game time %s | Actor: %s, outfit %s",
-		level_name, tostring(get_console_cmd(0, "renderer") or "?"), tostring(weather), game_clock(), tostring(faction), outfit)
+	local chosen = stealth_setup_weather and stealth_setup_weather.NAME or "not set"
+	return fmt("Level: %s | Renderer: %s | Weather: %s (installer: %s) | Game time %s | Actor: %s, outfit %s",
+		level_name, tostring(get_console_cmd(0, "renderer") or "?"), tostring(weather), chosen, game_clock(), tostring(faction), outfit)
 end
 
 local function mcm_lines()

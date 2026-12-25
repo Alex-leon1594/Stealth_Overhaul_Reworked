@@ -307,7 +307,7 @@ function StealthHud:UpdatePanel(tg, dt)
 
 	local ncol = COL.white
 	if nearest and radius > 1 and radius >= nearest then
-		ncol = (nearest < radius * 0.45) and COL.red or COL.amber  -- Same thresholds as stealth_noise alert levels
+		ncol = stealth_noise.step_alerts(nearest, radius) and COL.red or COL.amber
 	end
 	local last = math.max(stealth_noise.last_step or 0, stealth_noise.last_noise_event or 0)
 	local pulse = clamp(1 - (tg - last) / 350, 0, 1)
@@ -519,7 +519,7 @@ function save_state(m_data)
 end
 
 function load_state(m_data)
-	if not m_data then return end
+	if ui_mcm or not m_data then return end  -- MCM keeps the hotkey's choice; an old save must not undo it
 	if m_data.stealth_noise_bar_override ~= nil then
 		noise_bar_override = m_data.stealth_noise_bar_override
 		cfg.noise_bar = noise_bar_override

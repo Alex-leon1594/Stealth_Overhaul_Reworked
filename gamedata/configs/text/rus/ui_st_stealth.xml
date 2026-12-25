@@ -272,6 +272,9 @@
 	<string id="ui_mcm_stealth_hide_corpse_key_desc">
 		<text>Клавиша, которую нужно удерживать (сидя, глядя на тело), чтобы спрятать его. По умолчанию K. Установите 0 в MCM, чтобы отключить.</text>
 	</string>
+	<string id="st_stealth_takedown">
+		<text>Бесшумное устранение</text>
+	</string>
 	<string id="st_stealth_corpse_hiding">
 		<text>Прячем тело</text>
 	</string>
@@ -357,6 +360,9 @@
 	</string>
 	<string id="st_stealth_compat_text">
 		<text>Stealth Overhaul Reworked: другой мод заменяет его тексты (ui_st_stealth.xml), и новые опции MCM показываются без перевода. Поставьте Stealth Overhaul Reworked ниже пакетов перевода в списке MO2 (выше приоритет).</text>
+	</string>
+	<string id="st_stealth_compat_setup">
+		<text>Stealth Overhaul Reworked: эти моды, выбранные в установщике, не работают: %s. Включите их или установите Stealth Overhaul Reworked заново и выберите то, что используете.</text>
 	</string>
 
 	<string id="ui_mcm_stealth_squad_alert_dur">

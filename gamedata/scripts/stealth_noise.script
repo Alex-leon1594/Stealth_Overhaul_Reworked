@@ -48,6 +48,7 @@ local artifact_effects = {  -- Noise multiplier per artifact carried (belt artif
 local surface_mult = {  -- Noise multiplier per surface material underfoot
 	["metal"]    = 1.8,   -- Metal decking/gratings: echoes loudly
 	["concrete"] = 1.5,   -- Concrete/asphalt: carries far
+	["asphalt"]  = 1.5,
 	["glass"]    = 1.4,   -- Glass: sharp clicks
 	["wood"]     = 1.3,   -- Wooden floors: creaky
 	["water"]    = 1.1,   -- Shallow water: splashes
@@ -182,6 +183,20 @@ local function at_danger_active()
 	return at_danger ~= nil and xr_danger ~= nil and xr_danger.set_script_danger == at_danger.set_script_danger
 end
 
+function is_script_controlled(npc)
+	-- True when a quest or another script is in charge of this stalker, so noises must not pull him away:
+	--   * a script has taken control of him (get_script), or
+	--   * his logic tells him to ignore the player in combat (combat_ignore_cond, enemy_ignore, no_combat_job),
+	--     which is what the vanilla danger code and AlifeTactics check before they react to a sound.
+	-- A squad's scripted_target is left out on purpose: it only says where the squad is going. Bounty hunters
+	-- that chase the player and the ordinary squads that Alife Plus moves carry it, and would turn deaf.
+	local ok, res = pcall(npc.get_script, npc)
+	if ok and res == true then return true end
+	if not (db.actor and xr_combat_ignore and xr_combat_ignore.ignore_enemy_by_overrides) then return false end
+	ok, res = pcall(xr_combat_ignore.ignore_enemy_by_overrides, npc, db.actor)
+	return ok and res == true
+end
+
 function investigate(npc, pos, alert_lvl)
 	-- Send an NPC to investigate a position; alert_lvl 1 = casual, 2 = high alert
 	if not (npc and alive(npc) and IsStalker(npc)) then return end  -- Only alive stalkers
@@ -190,7 +205,9 @@ function investigate(npc, pos, alert_lvl)
 	if npc:has_info("npcx_is_companion") then return end  -- Companions don't investigate the player
 	if npc:best_enemy() then return end             -- Already fighting someone -> skip
 	if IsWounded(npc) or character_community(npc) == "zombied" then return end  -- Wounded/zombies ignore noises
-	if (xr_combat_ignore and xr_combat_ignore.is_peaceful_npc and xr_combat_ignore.is_peaceful_npc(npc)) or (xr_combat_ignore and xr_combat_ignore.npc_in_safe_zone and xr_combat_ignore.npc_in_safe_zone(npc)) then return end  -- Traders/peaceful/safe-zone NPCs never investigate
+	if (xr_combat_ignore and xr_combat_ignore.is_peaceful_npc and xr_combat_ignore.is_peaceful_npc(npc)) then return end  -- Traders/peaceful/safe-zone NPCs never investigate
+
+	if is_script_controlled(npc) then return end    -- A quest or another script is in charge of him
 
 	alert_lvl = alert_lvl or 1                      -- Default alert level 1
 	-- The danger stamps below carry no object id: with one (the actor's), the danger action looks at that
@@ -238,7 +255,7 @@ function alarm_nearby(obj, radius, dur)
 		local npc = level.object_by_id(id)           -- Resolve the NPC
 		if npc and npc:alive() and IsStalker(npc) and not npc:has_info("npcx_is_companion") and is_hostile_to_actor(npc) and not (xr_combat_ignore and xr_combat_ignore.is_peaceful_npc and xr_combat_ignore.is_peaceful_npc(npc)) then  -- Relevant hostile stalker
 			local d2 = obj:position():distance_to_sqr(npc:position())
-			if d2 < r2 and (d2 < ALARM_NEAR_SQR or npc:see(obj)) then  -- Within alarm radius, and close to it or seeing it
+			if d2 < r2 and (d2 < ALARM_NEAR_SQR or npc:see(obj)) and not is_script_controlled(npc) then  -- Within alarm radius, and close to it or seeing it
 				visual_memory_manager.alarm_boost[id] = tg + dur  -- Boost their detection accumulation for the duration
 				visual_memory_manager.alarm_boost_npc[id] = tg + NPC_ALARM_MS  -- Same, when they look at another NPC
 				suspect(npc, dur + 1000)             -- Mark them suspect a bit longer
@@ -319,7 +336,7 @@ local function compute_radius()
     mult = mult * breath_mult
 
     -- Rain
-    mult = mult * (1 - level.rain_factor() * 0.5)
+    mult = mult * (1 - stealth_util.rain() * 0.5)
 
     -- Artifacts (Fixed for Anomaly: using iterate_belt with (owner, item))
     local current_belt_ids = {}
@@ -437,8 +454,14 @@ function at_step_radius()
 		local ok, v = pcall(at_mcm.get_config, "danger_noise_mult")
 		if ok and type(v) == "number" then mult = v end
 	end
-	local rain = level.rain_factor() or 0
+	local rain = level.rain_factor() or 0  -- As AT reads it, not stealth_util.rain()
 	return m.base * stance * mat * mult * m.hear * (1 - m.rain * rain)
+end
+
+function step_alerts(dist, radius)
+	-- A step this close alerts a stalker instead of making him curious (the HUD meter turns red). Never a crouched one:
+	-- on hard ground it would alert him within reach of the knife, and an alerted stalker refuses the takedown.
+	return dist < radius * 0.45 and not IsMoveState('mcCrouch')
 end
 
 function stealth_noise_update()
@@ -483,8 +506,8 @@ function stealth_noise_update()
 		if npc and npc:alive() and IsStalker(npc) and is_hostile_to_actor(npc) and not (xr_combat_ignore and xr_combat_ignore.is_peaceful_npc and xr_combat_ignore.is_peaceful_npc(npc)) then  -- Alive hostile stalker
 			local d2 = npc:position():distance_to_sqr(ap)  -- Squared distance to the actor
 			if d2 < r2 then                            -- Inside the noise sphere
-				local alert_lvl = math.sqrt(d2) / radius < 0.45 and 2 or 1
-				investigate(npc, ap, alert_lvl)    -- Very close to the centre -> high alert, otherwise casual
+				local alert_lvl = step_alerts(math.sqrt(d2), radius) and 2 or 1
+				investigate(npc, ap, alert_lvl)
 				stealth_log.count("footstep_alerts_lvl" .. alert_lvl)
 				stealth_log.debug("NOISE", "Footstep alert on NPC %d (%s) at dist %.1fm (radius %.1fm, level %d)", id, npc:character_name() or npc:name(), math.sqrt(d2), radius, alert_lvl)
 			end
