@@ -113,6 +113,25 @@ local function find_log_path()
 	return nil
 end
 
+-- The game has no os.remove or os.rename: the old log is copied over the backup, then emptied.
+-- It is emptied only after the whole copy is written.
+local function copy_and_empty(from, to)
+	local src = io.open(from, "rb")
+	if not src then return end
+	local dst = io.open(to, "wb")
+	if not dst then return src:close() end
+	local whole = true
+	while whole do
+		local part = src:read(65536)
+		if not part then break end
+		whole = dst:write(part) ~= nil
+	end
+	src:close()
+	if not (dst:close() and whole) then return end
+	local empty = io.open(from, "wb")
+	if empty then empty:close() end
+end
+
 local function rotate_if_needed(dir)
 	-- Once per session: move an oversized log to stealth_overhaul.old.log
 	if rotated then return end
@@ -124,8 +143,7 @@ local function rotate_if_needed(dir)
 		local size = f:seek("end") or 0
 		f:close()
 		if size > MAX_LOG_BYTES then
-			os.remove(dir .. OLD_LOG_NAME)
-			os.rename(cur, dir .. OLD_LOG_NAME)
+			copy_and_empty(cur, dir .. OLD_LOG_NAME)
 		end
 	end)
 end
