@@ -1,4 +1,4 @@
-# Stealth_Overhaul_Reworked_v5.44
+# Stealth_Overhaul_Reworked_v5.45
 
 Complete stealth overhaul for **STALKER Anomaly** (GAMMA-compatible).
 Based on the classic addon **«Stealth 2.0.1»** (by xcvb), extended with a full package of new stealth mechanics: view range and fog, footstep noise, a new stealth HUD, silent takedowns and a redesigned detection formula.
@@ -35,16 +35,17 @@ Based on the classic addon **«Stealth 2.0.1»** (by xcvb), extended with a full
   - Hostile monsters that see you alarm the hostile stalkers around them within 150 m who see the monster or are within 30 m of it (MCM `monster_alarm` and `monster_alarm_dur`).
 - **NPC muzzle flashes** (ported from *NPC's can't see through foliage 1.8.2*)
   - NPCs that fire a non-silenced weapon become highly visible for 0.2 s (×7 detection) — you can spot shooters in the dark.
+  - Hitting an NPC who has not seen you reveals you to him and his whole squad for 10 s. With a silenced shot, only to the one you hit.
 - **Terrain-dependent camouflage** (ported from *NPC's can't see through foliage 1.8.2*)
   - Ghillie outfits only grant their camo bonus on natural terrain (earth, dirt, grass, bush), tracked via the `actor_on_footstep` callback. Camouflage works while you stand still, 30 m or more away; it hides you better at night.
 - **Dynamic campfire lighting** (`visual_memory_manager.script`, ported from *NPC's can't see through foliage 1.8.2*)
   - NPCs/monsters standing within 7 m of a burning campfire get +0.4 luminosity — targets near fires are easier to spot (no longer a static constant).
 - **Stealth HUD** (`stealth_hud.script`, fed by the detection model in `stealth_ui.script`)
   - **Threat indicators:** an arc on a ring around the crosshair for every hostile NPC or monster that is noticing you, pointing towards them. The arc fills from its centre outwards as their detection rises — white (noticing) → amber (searching: alarm, investigating a noise, or after you without seeing you) → red (they see you, with a pulse when it happens). Detection below `hud_notice_min` and enemies busy fighting someone else are not shown until they see you. Up to 8 at once, most urgent first; closer threats draw stronger.
-  - **Stealth panel:** status line (HIDDEN / SUSPICIOUS / SEARCHING / COMPROMISED, with hysteresis so it never flickers), a segmented **visibility** meter (how lit you are; amber while your torch is on) and a segmented **noise** meter that pulses with every footstep.
+  - **Stealth panel:** status line (HIDDEN / SUSPICIOUS / SEARCHING / COMPROMISED, with hysteresis so it never flickers), a segmented **visibility** meter (how lit you are; amber while your headlamp, flashlight or weapon light is on) and a segmented **noise** meter that pulses with every footstep.
   - **Hearing marker:** a small marker under the noise meter sits at the distance of the nearest hostile. When your noise reaches it, that NPC hears you (meter turns amber; red when you are close enough for a high alert, never while crouched) — the same thresholds the noise system uses.
   - The meter follows the real detection: it adds up while an enemy has a line of sight to you and empties about half a second after it breaks, because the enemy starts again from zero. While a stalker only looks to the side it holds for up to 5 seconds: he picks up where he left off. Companions and friendly squads never appear.
-  - MCM: panel on/off (`icon`), indicators on/off (`hud_indicators`), size (`hud_scale`), opacity (`hud_opacity`), threat indicator size and opacity on their own (`hud_ind_scale`, `hud_ind_opacity`), worn or clean textures (`hud_worn`), auto-hide when calm (`hud_autohide`), position (`icon_x` / `icon_y`). The noise meter can be hidden (`noise_bar`) or toggled in-game with `noise_bar_key` (default F8).
+  - MCM: panel on/off (`icon`), indicators on/off (`hud_indicators`), exact or rough direction (`hud_exact`), no indicators in combat (`hud_combat_hide`), detection instead of light in the upper meter (`hud_detection`), size (`hud_scale`), opacity (`hud_opacity`), threat indicator size and opacity on their own (`hud_ind_scale`, `hud_ind_opacity`), worn or clean textures (`hud_worn`), auto-hide when calm (`hud_autohide`), position (`icon_x` / `icon_y`). The noise meter can be hidden (`noise_bar`) or toggled in-game with `noise_bar_key` (default F8).
   - Correct proportions on 4:3, 16:9 and 21:9 (sizes are aspect-corrected at runtime).
 - **NPC NVG system** (`stealth_nvg.script`, ported from *Stealth 2.31*)
   - Higher-rank stalkers may own NVGs (experienced/professional 20%, veteran/expert 50%, master 85%, legend 100%) — at night they show a **visible red dot** at the eye and **turn off their headlamp**.
@@ -64,9 +65,9 @@ Based on the classic addon **«Stealth 2.0.1»** (by xcvb), extended with a full
   - Works alongside visual blood mods such as *Dynamic Player Blood Trail*: the trail comes from how much you bleed, not from the decals on the ground, and the drops are left to that mod (they are not drawn twice).
 - **Community perception** — factions perceive you differently: Military 1.3, Mercenaries / Monolith / Sin 1.2, Duty / Freedom 1.1, loners 1.0, Bandits 0.95, Renegades 0.9, Ecologists 0.85.
 - **Silent takedowns** (`stealth_takedown.script`)
-  - Crouch, knife equipped, sneak behind an NPC who hasn't noticed you → the next knife swing is a silent kill.
+  - Crouch, knife equipped, sneak behind an NPC who hasn't noticed you → the next knife swing is a silent kill. If it fails because he may see you or is on alert, a message tells you.
   - Kills fire the same callbacks as *Stealth Kill Detection Fix* (`npc_on_death_callback` with the weapon as killer so NPCs don't aggro, plus `npc_on_silent_kill_callback` and the `silent_kills` statistic) — quests, loot and stats see your silent kills. Safe `pcall` guards make this a no-op if the fix isn't installed.
-  - Hide bodies: crouch next to a body, face it and **hold the hide key** (MCM `hide_corpse_key`, default K) for 3 s; the progress shows at the bottom of the screen and a hostile stalker that sees you interrupts it. The body stays where it is and can still be looted: drag it somewhere dark first with the use key. NPCs ignore a hidden body until one walks right up to it (3 m) or lights it with a torch (15 m), or until the body is moved from where it was hidden. The hidden state and the hiding spot survive save/load.
+  - Hide bodies: crouch next to a body, face it and **hold the hide key** (MCM `hide_corpse_key`, default F6) for 3 s; the progress shows at the bottom of the screen and a hostile stalker that sees you interrupts it. The body stays where it is and can still be looted: drag it somewhere dark first with the use key. NPCs ignore a hidden body until one walks right up to it (3 m) or lights it with a torch (15 m), or until the body is moved from where it was hidden. The hidden state and the hiding spot survive save/load.
 - **Hostile squads and truces** (`stealth_blame.script`)
   - **Blamed for a body:** a neutral stalker who is investigating the body of someone from his own faction and sees you, the killer, turns his whole squad hostile. Hide the body or stay out of sight to avoid it. Traders, quest characters and companions never turn.
   - **Attacking a neutral:** as in vanilla, shooting a neutral (or someone of your own faction) turns every squad of his faction in that camp hostile. It is no longer always permanent.
@@ -123,6 +124,9 @@ Based on the classic addon **«Stealth 2.0.1»** (by xcvb), extended with a full
 | `rank_perception` | ON | Experienced NPCs notice you sooner (novice 0.85x … legend 1.2x) |
 | `icon` | ON | Show the stealth panel (status, visibility and noise meters) |
 | `hud_indicators` | ON | Directional threat indicators around the crosshair |
+| `hud_exact` | ON | One arc per enemy, with a triangle that marks exactly where he is. Off: one wide arc per direction, so you only know roughly where the threat is |
+| `hud_combat_hide` | OFF | Fade the threat indicators out 3 s after you are COMPROMISED, while an enemy still sees you |
+| `hud_detection` | OFF | The upper meter of the panel shows the strongest detection instead of how lit you are |
 | `hud_notice_min` | 15 % | Weakest detection the HUD shows, for the white arc and SUSPICIOUS (5–90 %). Display only |
 | `hud_scale` | 1.0 | HUD size (0.6–1.6) |
 | `hud_opacity` | 0.9 | HUD opacity (0.3–1) |
@@ -153,7 +157,7 @@ Based on the classic addon **«Stealth 2.0.1»** (by xcvb), extended with a full
 | `npc_nvg` | ON | Some higher-rank stalkers own NVGs: they see better at night, switch their headlamp off and show a dot at the eyes. Off: none of the three |
 | `takedown` | ON | Enable silent knife takedowns |
 | `hide_corpse` | ON | Enable body hiding (crouch, face the body, hold the hide key 3 s). Turned off, hidden bodies count as normal ones again; turned back on, they are hidden again |
-| `hide_corpse_key` | K | Key to hold to hide a body (0 = unbound, set in MCM) |
+| `hide_corpse_key` | F6 | Key to hold to hide a body (0 = unbound, set in MCM) |
 | `squad_weapon_warn` | ON | Every neutral squad member near you tells you to put your weapon away, not only the leader (vanilla). One voice per campfire, whatever their squad; up close they keep aiming at you instead of turning away |
 | `squad_alarm` | ON | When a stalker spots you, squadmates within 200 m notice you faster for a few seconds |
 | `monster_alarm` | ON | Hostile mutants that spot you alarm the stalkers within 150 m who see them or are within 30 m of them |
@@ -262,6 +266,8 @@ Compatible with the GAMMA Alife pack (updated for **AlifeTactics 1.3.0** and **x
 - **Useful Idiots** (GAMMA's *450- Useful Idiots*) — replaces `xr_combat_ignore.is_enemy` at runtime. Its unlocalizer (`unlocalizer_idiots.ltx`) also makes some of `xr_danger`'s local functions public, and it then replaces `is_danger` and `get_danger_time`.
   - Combat range and enemy memory therefore follow Useful Idiots' rules (`mod_xr_combat_ignore_z_idiots.ltx`: 108 m against stalkers, 84 m against monsters, shorter at night and in rain; unseen enemies are forgotten after 90 s or beyond 160 m).
   - Two rules of this mod live in the function it replaces, so they do not apply with it: the 30 m limit of companions in stealth mode and the 100 m around an emission shelter. The other stealth rules are unaffected. Hidden corpses, service NPCs and safe zones are checked in this mod's danger evaluator before `is_danger` is called, and Useful Idiots does not touch that evaluator. When you are seen is still decided by this mod's vision system.
+- **EFT Health System** — it keeps the player's bleeding in its own system. This mod reads it from there: a light bleeding counts as 0.3, two or more as 0.6 and a heavy one as 1.
+- **Universal Tactical Light Framework** — its weapon lights count as your flashlight.
 - **GAMMA Anti-Stutter** (third-party) — replaces `stealth_log.log`, `info`, `debug` and `warn` with empty functions. Since v5.41 this mod puts them back (see the log section). Its other fixes do not affect this mod.
 - **Anti-Lag for GAMMA**
   - **v0.58:** compatible in any load order. It ships none of this mod's files.
@@ -296,6 +302,41 @@ The log and the STATS block are off by default. When reporting a problem, turn o
 - Outfit noise stats are read from the `noise_k` line in the outfit section (add it to any outfit to make it quieter/louder).
 
 ## Changelog
+
+### 2026-12-30 — v5.45: Patch Notes
+
+This update adds three display options to the stealth HUD, makes bleeding count with EFT Health System, and rewards silenced weapons.
+
+#### HUD & Interface
+- Added "Show detection instead of light". The upper meter of the stealth panel then shows how far the enemy who notices you most has detected you, instead of how lit you are. Off by default.
+- Added "Exact direction of threats". Turn it off to see one wide arc per direction instead of one arc per enemy, so you only know roughly where the threat is. On by default.
+- Added "Hide threat indicators in combat". The arcs fade out 3 seconds after you are COMPROMISED while an enemy still sees you, and return as soon as the status changes. Off by default.
+- Fixed a delay of about one second before a more dangerous enemy replaced another one on a full HUD (more than 8 enemies). The change now takes about 0.1 seconds.
+- Fixed the stealth panel being off for new players on GAMMA. **If you already had this mod on GAMMA and the panel is hidden, turn on "Stealth panel" in MCM.**
+- Added a message when a silent takedown fails and you can do something about it: strike from behind and unseen, or wait because the target is on alert.
+- Increased the time the messages about hostile squads stay on screen, so you can read how to earn a truce: from 10 to 16 seconds after an attack, and from 8 to 12 seconds when you are blamed for a body.
+
+#### Gameplay
+- Fixed bleeding having no effect with *EFT Health System*. Mutants now smell your blood and follow your trail, you leave blood pools, and your breathing makes more noise. Previously, none of this happened with that mod, so bleeding is now more dangerous.
+  - One light bleeding: mutants smell you within 32 m and your footsteps carry 30% farther.
+  - Two or more light bleedings: 44 m and 60% farther.
+  - A heavy bleeding: 60 m and twice as far.
+  - AlifeTactics keeps its own footstep noise: with it, bleeding does not make your footsteps louder.
+- Silenced shots no longer give you away to the whole squad. If you hit a stalker who has not seen you, only he finds you at once; the others have to notice you or find the body. Previously, his whole squad found you at once, as they still do with unsilenced shots and explosives.
+- The weapon lights of *Universal Tactical Light Framework* now count as your flashlight: they make you easier to see, can dazzle a stalker who faces you within 25 m, and turn the visibility meter amber. Previously, only the headlamp and the handheld flashlight did.
+
+#### Settings
+- Changed the default key to hide a body from K to F6. In GAMMA, K also opens the skills window when you release it.
+  - If you were using K for both, your key changes to F6. Any other key you had chosen stays the same.
+
+#### Compatibility
+- Fixed AlifeTactics not being recognised when another mod, such as *Arena Reforged*, extends its danger reactions. Quiet noises now make stalkers look towards the sound, as they should. Previously, both mods gave them orders at the same time.
+
+#### Diagnostics
+- Fixed the diagnostic log growing without limit. When it exceeds 4 MB, it now moves to a backup file at the start of the session. Previously, it never did.
+
+#### Credits
+- Special thanks to Expand for the AlifeTactics and diagnostic log fixes.
 
 ### 2026-12-24 — v5.44: Patch Notes
 
@@ -789,7 +830,7 @@ Internal quality pass — no gameplay changes, no save compatibility breaks.
 
 - **xcvb** — original Stealth 2.0.1 addon
 - **xcvb** — blood pool and bloody footprint textures from *Blood pools with trails and steps* (<https://www.moddb.com/mods/stalker-anomaly/addons/blood-pools-with-trails-and-steps>)
-- **Expand** — v5.41 fixes: blood scent distance, noise alerts, HUD with revival mods, NPC night vision; v5.43: HUD display rules, mutant sound limits, monster alarm; v5.43.1: detection balance and settings; v5.44: presets, darker nights, and camouflage, detection meter and NPC night vision fixes
+- **Expand** — v5.41 fixes: blood scent distance, noise alerts, HUD with revival mods, NPC night vision; v5.43: HUD display rules, mutant sound limits, monster alarm; v5.43.1: detection balance and settings; v5.44: presets, darker nights, and camouflage, detection meter and NPC night vision fixes; v5.45: AlifeTactics recognition and log size fixes
 - **Alundaio** — NPC muzzle flash, terrain camo and campfire lighting ported from *NPC's can't see through foliage 1.8.2 DLTX*
 - Addon page: <https://www.moddb.com/mods/stalker-anomaly/addons/stealth1>
 

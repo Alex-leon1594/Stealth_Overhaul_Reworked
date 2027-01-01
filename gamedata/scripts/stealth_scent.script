@@ -213,7 +213,7 @@ end
 function record(now)
 	local a = db.actor
 	if not (a and a:alive()) then return end
-	local bleed = tonumber(a.bleeding) or 0
+	local bleed = stealth_util.actor_bleeding()
 	if bleed > BLEED_MIN then
 		was_bleeding = true
 	elseif was_bleeding then

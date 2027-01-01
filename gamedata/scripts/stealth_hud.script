@@ -9,10 +9,12 @@
 --       white  -> they are noticing something
 --       amber  -> they are searching (alarm, noise, danger state) or after you without seeing you
 --       red    -> they see you (pulses when it happens)
+--     With MCM hud_exact off: one wide arc per 60-degree direction, without the triangle.
 --
 --  2. Stealth panel (movable, MCM icon_x / icon_y):
 --       status line   HIDDEN / SUSPICIOUS / SEARCHING / COMPROMISED
---       visibility    segmented light meter (amber while your torch is on)
+--       visibility    segmented light meter (amber while your torch is on), or the strongest
+--                     detection in the colour of the status (MCM hud_detection)
 --       noise         segmented noise meter + a marker at the distance of the nearest
 --                     hostile: once your noise reaches the marker, that NPC hears you
 --                     (amber), red when you are loud enough for a high alert.
@@ -31,6 +33,9 @@ local TEX_FRAME_W, TEX_FRAME_H = 128, 64    -- One indicator frame (px)
 local FILL_FRAMES, ATLAS_COLS = 16, 4       -- Fill levels in threat_fill.dds
 local RING_R = 95                           -- Ring radius on screen (UI units, scaled by hud_scale x hud_ind_scale)
 local MAX_INDICATORS = 8
+local SPARE_SLOTS = 4                       -- For arcs still fading out: a new one must not wait for them
+local DIRECTION = math.pi / 3               -- Width of a direction of the world (MCM hud_exact off)
+local COMBAT_HIDE_MS = 3000                 -- "Compromised" for this long hides the arcs (MCM hud_combat_hide)
 local HEADING_SIGN = -1                     -- Engine: a negative heading turns a sprite clockwise
 
 -- Panel layout (UI units at hud_scale 1; x values are corrected for the screen aspect)
@@ -59,6 +64,9 @@ local cfg = {}
 local function update_mcm_cache()
 	cfg.icon = stealth_mcm.get_config("icon")
 	cfg.indicators = stealth_mcm.get_config("hud_indicators") ~= false
+	cfg.exact = stealth_mcm.get_config("hud_exact") ~= false
+	cfg.combat_hide = stealth_mcm.get_config("hud_combat_hide") == true
+	cfg.detection = stealth_mcm.get_config("hud_detection") == true
 	cfg.scale = tonumber(stealth_mcm.get_config("hud_scale")) or 1
 	cfg.opacity = tonumber(stealth_mcm.get_config("hud_opacity")) or 0.9
 	cfg.ind_scale = tonumber(stealth_mcm.get_config("hud_ind_scale")) or 0.8      -- Threat indicators only, on top of hud_scale
@@ -93,19 +101,17 @@ local function argb(c, a)
 	return GetARGB(floor(clamp(a, 0, 1) * 255 + 0.5), floor(c[1] + 0.5), floor(c[2] + 0.5), floor(c[3] + 0.5))
 end
 
+local function bearing(obj, cam_pos)
+	-- World direction of an object from the camera
+	local p = obj:position()
+	return atan2(p.x - cam_pos.x, p.z - cam_pos.z)
+end
+
 local function aspect_ratio()
 	-- UI x units are stretched on wide screens: multiply x sizes/offsets by this to keep shapes square
 	local ok, w, h = pcall(function() local d = device(); return d.width, d.height end)
 	if not (ok and w and h and w > 0 and h > 0) then return 1 end
 	return (1024 / 768) / (w / h)
-end
-
-local function torch_on()
-	local actor = db.actor
-	local torch = actor:item_in_slot(10)
-	if torch and torch:torch_enabled() then return true end
-	local flash = actor:item_in_slot(9)
-	return flash and flash:section() == "device_flashlight" and actor:active_detector() ~= nil or false
 end
 
 function noise_bar_visible()
@@ -139,12 +145,14 @@ function StealthHud:InitControls()
 	self.slots = {}
 	self.can_rotate = true
 	local sfx = cfg.worn and "_worn" or ""  -- Worn-look templates (MCM hud_worn); the glow has no worn variant
-	self.worn = cfg.worn
-	for i = 1, MAX_INDICATORS do
+	local wide = cfg.exact and "" or "_wide"  -- Wide arcs (MCM hud_exact off)
+	self.worn, self.exact = cfg.worn, cfg.exact
+	self.frame_w = cfg.exact and TEX_FRAME_W or 2 * TEX_FRAME_W
+	for i = 1, MAX_INDICATORS + SPARE_SLOTS do
 		local s = {
-			glow = xml:InitStatic("threat_glow", self),
-			track = xml:InitStatic("threat_track" .. sfx, self),
-			fill = xml:InitStatic("threat_fill" .. sfx, self),
+			glow = xml:InitStatic("threat_glow" .. wide, self),
+			track = xml:InitStatic("threat_track" .. wide .. sfx, self),
+			fill = xml:InitStatic("threat_fill" .. wide .. sfx, self),
 			chev = xml:InitStatic("threat_chevron" .. sfx, self),
 			id = nil, angle = 0, fill_v = 0, alpha = 0, col = COL.white, frame = -1, flash = 0, was_red = false,
 		}
@@ -155,6 +163,7 @@ function StealthHud:InitControls()
 		self.slots[i] = s
 	end
 	self.slot_of = {}
+	self.dir_of = {}  -- NPC id -> direction (0..5) of his wide arc
 
 	self.panel = xml:InitStatic("panel_bg" .. sfx, self)
 	self.dot = xml:InitStatic("dot", self)
@@ -289,12 +298,13 @@ function StealthHud:UpdatePanel(tg, dt)
 	local dot_a = status == 3 and (0.55 + 0.45 * sin(tg * 0.012)) or 1
 	self.dot:SetTextureColor(argb(scol, pa * dot_a))
 
-	-- visibility (light) meter
-	local torch = torch_on()
+	-- visibility meter: light, or the strongest detection
+	local torch = stealth_util.actor_light_on()
 	local lum = (visual_memory_manager and visual_memory_manager.icon_lum and visual_memory_manager.icon_lum()) or 0
 	if torch then lum = lum + 0.3 end
-	self.light = approach(self.light, clamp(lum, 0, 1), 8, dt)
 	local lcol = torch and COL.amber or COL.white
+	if cfg.detection then lum, lcol = ui and ui.detection or 0, scol end
+	self.light = approach(self.light, clamp(lum, 0, 1), 8, dt)
 	self.icon_eye:SetTextureColor(argb(lcol, pa * 0.9))
 	self:FillRow(self.seg_light, self.light, lcol, pa, 0)
 
@@ -348,17 +358,47 @@ local function threat_colour(t)
 	return mix(COL.white, COL.amber, clamp((t.meter - 0.5) * 2, 0, 1)), false  -- Warms up as the meter fills
 end
 
+function StealthHud:ByDirection(threats)
+	-- One threat per direction: the worst state, the highest meter and the shortest distance
+	local cam_pos = device().cam_pos
+	local merged, dir_of = {}, {}
+	for id, t in pairs(threats) do
+		local obj = level.object_by_id(id)
+		if obj then
+			local a = bearing(obj, cam_pos)
+			local dir = self.dir_of[id]
+			-- He changes direction 5 degrees (1 m when close) past the border, so that the arc does not jump
+			if not dir or math.abs(wrap_pi(a - (dir + 0.5) * DIRECTION)) > DIRECTION / 2 + math.max(0.09, 1 / math.max(1, t.dist)) then
+				dir = floor(a / DIRECTION) % 6
+			end
+			dir_of[id] = dir
+			local m = merged[dir] or t
+			merged[dir] = {meter = math.max(m.meter, t.meter), seen = m.seen or t.seen, alert = m.alert or t.alert, dist = math.min(m.dist, t.dist)}
+		end
+	end
+	self.dir_of = dir_of
+	return merged
+end
+
 function StealthHud:UpdateIndicators(tg, dt)
-	local threats = stealth_ui and stealth_ui.threats or {}
+	local ui = stealth_ui or {}
+	local threats = ui.threats or {}
+	if not self.exact then threats = self:ByDirection(threats) end
 
 	-- pick the most urgent threats
-	local list = {}
+	local list, seen = {}, false
 	for id, t in pairs(threats) do
+		seen = seen or t.seen
 		list[#list + 1] = {id = id, p = (t.seen and 3 or t.alert and 2 or 1) + t.meter}
 	end
 	table.sort(list, function(a, b) return a.p > b.p end)
+	-- MCM hud_combat_hide: only once somebody sees you 3 s into this "compromised". The status outlasts the sighting
+	-- by 2.5 s, so the arcs stay hidden at least that long; after a short sighting they would only blink
+	local fight = cfg.combat_hide and ui.status == 3 and ui.status_since
+	if fight and seen and tg - fight > COMBAT_HIDE_MS then self.hidden_fight = fight end
+	local hide = fight and self.hidden_fight == fight
 	local wanted = {}
-	for i = 1, math.min(#list, MAX_INDICATORS) do wanted[list[i].id] = true end
+	for i = 1, hide and 0 or math.min(#list, MAX_INDICATORS) do wanted[list[i].id] = true end
 
 	-- give new threats a free slot (slots keep their NPC while visible: no jumping)
 	for id in pairs(wanted) do
@@ -379,15 +419,19 @@ function StealthHud:UpdateIndicators(tg, dt)
 	local s_scale, ratio = cfg.scale * (cfg.ind_scale or 1), self.ratio
 	local R = RING_R * s_scale
 	local k = R / TEX_RING_R
-	local W, H = TEX_FRAME_W * k, TEX_FRAME_H * k
+	local W, H = self.frame_w * k, TEX_FRAME_H * k
 	local opacity = cfg.opacity * (cfg.ind_opacity or 1)
 
 	for _, s in ipairs(self.slots) do
 		if s.id then
 			local id = s.id
 			local t = threats[id]
-			local obj = level.object_by_id(id)
-			local target_a = (wanted[id] and t and obj) and 1 or 0
+			local to = (id + 0.5) * DIRECTION  -- Where the arc points: the centre of its direction, or the NPC
+			if self.exact then
+				local obj = level.object_by_id(id)
+				to = obj and bearing(obj, cam_pos)
+			end
+			local target_a = (wanted[id] and t and to) and 1 or 0
 			s.alpha = approach(s.alpha, target_a, target_a > s.alpha and 10 or 4, dt)
 
 			if target_a == 0 and s.alpha < 0.02 then
@@ -403,9 +447,8 @@ function StealthHud:UpdateIndicators(tg, dt)
 					s.was_red = red
 					s.dist = t.dist
 				end
-				if obj then
-					local p = obj:position()
-					local rel = wrap_pi(atan2(p.x - cam_pos.x, p.z - cam_pos.z) - yaw)
+				if to then
+					local rel = wrap_pi(to - yaw)
 					s.angle = s.angle and (s.angle + wrap_pi(rel - s.angle) * (1 - exp(-18 * dt))) or rel
 					s.angle = wrap_pi(s.angle)
 				end
@@ -436,15 +479,15 @@ function StealthHud:DrawIndicator(s, R, W, H, ratio, opacity, tg)
 		s.frame = frame
 		if frame > 0 then
 			local idx = frame - 1
-			local fx, fy = (idx % ATLAS_COLS) * TEX_FRAME_W, floor(idx / ATLAS_COLS) * TEX_FRAME_H
-			s.fill:SetTextureRect(Frect():set(fx, fy, fx + TEX_FRAME_W, fy + TEX_FRAME_H))
+			local fx, fy = (idx % ATLAS_COLS) * self.frame_w, floor(idx / ATLAS_COLS) * TEX_FRAME_H
+			s.fill:SetTextureRect(Frect():set(fx, fy, fx + self.frame_w, fy + TEX_FRAME_H))
 		end
 	end
 	s.fill:Show(frame > 0)
 	s.fill:SetTextureColor(argb(s.col, base * 0.95))
 	s.track:Show(true)
 	s.track:SetTextureColor(argb(s.col, base * 0.5 * near))
-	s.chev:Show(true)
+	s.chev:Show(self.exact)
 	s.chev:SetTextureColor(argb(s.col, base * (0.55 + 0.4 * near)))
 
 	local glow_a = 0
@@ -476,7 +519,7 @@ end
 function upd_hud()
 	update_mcm_cache()
 	if cfg.icon or cfg.indicators then
-		if HUD and HUD.worn ~= cfg.worn then deactivate_hud() end  -- Texture set changed: rebuild the widgets
+		if HUD and (HUD.worn ~= cfg.worn or HUD.exact ~= cfg.exact) then deactivate_hud() end  -- Texture set changed: rebuild the widgets
 		activate_hud()
 		if HUD then HUD.layout_key = nil end  -- Re-layout with the new settings
 	else

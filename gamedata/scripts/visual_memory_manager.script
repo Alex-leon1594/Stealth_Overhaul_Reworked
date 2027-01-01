@@ -446,15 +446,13 @@ local function evaluate_visible(npc,who,time_delta,time_quant,luminocity,velocit
 	end
 
 	-- flashlights
-	local torch = db.actor:item_in_slot(10)  -- Actor's torch item
-	local flash = db.actor:item_in_slot(9)   -- Actor's detector item
 	local npc_torch = npc_is_stalker and object_distance <= 25 and distance > 90 and npc:object("device_torch")  -- NPC's torch device: only counts this close
 	local who_torch = npcxnpc_flash and who and IsStalker(who) and who:object("device_torch")  -- Seen person's torch device
 	local who_dist = 20 / od_safe             -- Light falloff factor for the actor's light
 	local npc_dist = 10 / od_safe             -- Light falloff factor for the NPC's light
 
 	local luminocity_flash_r2 = luminocity    -- Base value the flash modifiers build on
-	local actor_torch_active = (who_is_actor and db.actor and ( (torch and torch:torch_enabled()) or (flash and (flash:section() == "device_flashlight") and db.actor:active_detector()) ))  -- Actor's own light is on
+	local actor_torch_active = who_is_actor and stealth_util.actor_light_on()  -- Actor's own light is on
 	local luminocity_flash_actor_r2 = luminocity_flash_r2 + who_dist  -- Lit actor seen from afar: extra visibility
 	local npc_torch_active = npc_torch and npc_torch:attachable_item_enabled()  -- NPC's torch is on
 	local luminocity_flash_npc_r2 = luminocity_flash_r2 + npc_dist  -- Lit NPC: slightly easier to see
@@ -493,7 +491,7 @@ local function evaluate_visible(npc,who,time_delta,time_quant,luminocity,velocit
 	local danger_mult = 1.0                          -- Normalized base multiplier (decoupled from time_quant to prevent formula collapse)
 
 	if is_mutant and cfg.scent and who_is_actor then  -- Scent: mutant smelling the bleeding actor
-		local bleed = db.actor.bleeding or 0          -- Actor's bleeding level
+		local bleed = stealth_util.actor_bleeding()  -- Actor's bleeding level
 		-- object_distance is how far the actor is; distance is the mutant's sight range (fix by Expand)
 		if bleed > 0.05 and object_distance < (20 + bleed * 40) then  -- Close enough for the scent to carry (20-60 m)
 			danger_mult = danger_mult * (1 + bleed * 2)  -- More blood = easier to smell
@@ -613,8 +611,7 @@ local function evaluate_visible(npc,who,time_delta,time_quant,luminocity,velocit
 
 	local glare = 1                                  -- Backlight-glare multiplier
 	if cfg.glare and who_is_actor and is_stalker then  -- Stalker looking at the actor
-		local actor_light_on = (torch and torch:torch_enabled()) or (flash and (flash:section() == "device_flashlight") and db.actor:active_detector())  -- Actor's light is on
-		if actor_light_on and glare_hits(db.actor:position(), db.actor:direction(), npc:position(), npc:direction()) then
+		if actor_torch_active and glare_hits(db.actor:position(), db.actor:direction(), npc:position(), npc:direction()) then
 			glare = 0.55                              -- Light in their eyes -> 0.55x detection
 			if stealth_noise and stealth_noise.suspect then
 				stealth_noise.suspect(npc, 3000)      -- ...but they know someone is there: suspect for 3 s
@@ -1045,6 +1042,8 @@ function npc_on_before_hit(npc,shit,bone_id,flags)
 			marked[npc:id()] = tg + MARK_DURATION        -- Mark the hit NPC (expires; refreshed by a new unseen hit)
 			stealth_log.log(string.format("Unseen hit on NPC %d (%s): marked with full alert for %ds", npc:id(), npc:character_name() or npc:name(), MARK_DURATION / 1000), "DANGER")
 			stealth_log.count("unseen_hits")
+			local wpn = shit.type == hit.fire_wound and db.actor:active_item()
+			if wpn and IsWeapon(wpn) and wpn:weapon_is_silencer() then return end  -- Nobody else hears a silenced shot
 			local squad = get_object_squad(npc)          -- Their squad
 			if squad and squad.commander_id then
 				for m in squad:squad_members() do        -- Mark every online squad member

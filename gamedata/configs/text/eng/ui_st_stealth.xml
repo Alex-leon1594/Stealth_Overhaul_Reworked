@@ -82,6 +82,12 @@
 	<string id="ui_mcm_stealth_icon_desc">
 		<text>Show the stealth panel: status line (hidden / suspicious / searching / compromised), visibility meter (how lit you are; amber while your torch is on) and noise meter.</text>
 	</string>
+	<string id="ui_mcm_stealth_hud_detection">
+		<text>Show detection instead of light</text>
+	</string>
+	<string id="ui_mcm_stealth_hud_detection_desc">
+		<text>The upper meter of the stealth panel shows how far the enemy who notices you most has detected you, instead of how lit you are. It takes the colour of the status. Needs "Stealth panel".</text>
+	</string>
 
 	<string id="ui_mcm_stealth_icon_x">
 		<text>Panel position X</text>
@@ -273,10 +279,16 @@
 		<text>Hide body key</text>
 	</string>
 	<string id="ui_mcm_stealth_hide_corpse_key_desc">
-		<text>Key to hold (crouched, facing a body) to hide it. Default K. Set to 0 in MCM to unbind it.</text>
+		<text>Key to hold (crouched, facing a body) to hide it. Default F6. Set to 0 in MCM to unbind it.</text>
 	</string>
 	<string id="st_stealth_takedown">
 		<text>Silent takedown</text>
+	</string>
+	<string id="st_stealth_takedown_front">
+		<text>No takedown: strike from behind, unseen</text>
+	</string>
+	<string id="st_stealth_takedown_alert">
+		<text>No takedown: the target is alert, wait for things to calm down</text>
 	</string>
 	<string id="st_stealth_corpse_hiding">
 		<text>Hiding the body</text>
@@ -387,6 +399,18 @@
 	</string>
 	<string id="ui_mcm_stealth_hud_indicators_desc">
 		<text>Arcs around the crosshair pointing at every hostile NPC that is noticing you. The arc fills as their detection rises: white = noticing, amber = searching or after you without seeing you, red = they see you.</text>
+	</string>
+	<string id="ui_mcm_stealth_hud_exact">
+		<text>Exact direction of threats</text>
+	</string>
+	<string id="ui_mcm_stealth_hud_exact_desc">
+		<text>On: one arc per enemy, with a triangle that marks exactly where he is. Off: one wide arc per direction and no triangle, so you only know roughly where the threat is. It takes the colour of the most dangerous enemy there and fills with the highest detection.</text>
+	</string>
+	<string id="ui_mcm_stealth_hud_combat_hide">
+		<text>Hide threat indicators in combat</text>
+	</string>
+	<string id="ui_mcm_stealth_hud_combat_hide_desc">
+		<text>The arcs fade out 3 seconds after you are COMPROMISED, if an enemy still sees you. They come back as soon as the status changes. While they are hidden you do not see other enemies noticing you.</text>
 	</string>
 	<string id="ui_mcm_stealth_mutant_sound_dist">
 		<text>Mutant sounds alert NPCs within (m)</text>

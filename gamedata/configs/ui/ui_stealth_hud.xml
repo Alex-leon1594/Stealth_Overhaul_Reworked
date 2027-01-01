@@ -32,6 +32,23 @@
 		<texture>ui\stealth_hud\segment_worn</texture>
 	</segment_worn>
 
+	<!-- Wide arcs (MCM hud_exact off) -->
+	<threat_glow_wide x="0" y="0" width="144" height="36" stretch="1">
+		<texture>ui\stealth_hud\threat_glow_wide</texture>
+	</threat_glow_wide>
+	<threat_track_wide x="0" y="0" width="144" height="36" stretch="1">
+		<texture>ui\stealth_hud\threat_track_wide</texture>
+	</threat_track_wide>
+	<threat_fill_wide x="0" y="0" width="144" height="36" stretch="1">
+		<texture x="0" y="0" width="256" height="64">ui\stealth_hud\threat_fill_wide</texture>
+	</threat_fill_wide>
+	<threat_track_wide_worn x="0" y="0" width="144" height="36" stretch="1">
+		<texture>ui\stealth_hud\threat_track_wide_worn</texture>
+	</threat_track_wide_worn>
+	<threat_fill_wide_worn x="0" y="0" width="144" height="36" stretch="1">
+		<texture x="0" y="0" width="256" height="64">ui\stealth_hud\threat_fill_wide_worn</texture>
+	</threat_fill_wide_worn>
+
 	<panel_bg x="0" y="0" width="182" height="56" stretch="1">
 		<texture>ui\stealth_hud\panel_bg</texture>
 	</panel_bg>

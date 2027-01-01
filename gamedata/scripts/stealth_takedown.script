@@ -66,24 +66,16 @@ function is_protected_target(npc)
 	return false
 end
 
--- Failed-swing diagnostics: why the closest NPC in reach was not taken down
-local last_reject_swing = 0
-local function report_rejection(tg, source, crouched, near, reason, extra)
-	if tg - last_reject_swing < 600 then return end  -- Both triggers fire for one swing: count it once
-	last_reject_swing = tg
-	if not near then
-		stealth_log.count("takedown_swing_no_target")
-		return
+local function show_msg(msg, secs)
+	if actor_menu and actor_menu.set_msg then
+		pcall(actor_menu.set_msg, 1, msg, secs or 1)
 	end
-	stealth_log.count("takedown_reject_" .. reason)
-	stealth_log.throttled("takedown_reject", 1500, "TAKEDOWN",
-		"Takedown refused (%s): %s (ID %d) at %.2f m, reason=%s%s%s",
-		source or "?", near:character_name() or near:name(), near:id(), math.sqrt(near:position():distance_to_sqr(db.actor:position())),
-		reason, extra or "", crouched and "" or " (actor not crouched)")
 end
 
 local TEXT_FALLBACK = {
 	st_stealth_takedown = "Silent takedown",
+	st_stealth_takedown_front = "No takedown: strike from behind, unseen",
+	st_stealth_takedown_alert = "No takedown: the target is alert, wait for things to calm down",
 	st_stealth_corpse_hiding = "Hiding the body",
 	st_stealth_corpse_hidden = "Body hidden",
 	st_stealth_corpse_interrupted = "You are seen: hiding interrupted",
@@ -94,6 +86,25 @@ local function text(id)
 	local t = game and game.translate_string and game.translate_string(id)
 	if not t or t == id then return TEXT_FALLBACK[id] or id end
 	return t
+end
+
+-- Failed swing: why the closest NPC in reach was not taken down. The player is told when it is something to do better
+local REJECT_TEXT = {sees_actor = "st_stealth_takedown_front", facing_actor = "st_stealth_takedown_front",
+	in_danger = "st_stealth_takedown_alert", squad_alarm = "st_stealth_takedown_alert"}
+local last_reject_swing = 0
+local function report_rejection(tg, source, crouched, near, reason, extra)
+	if tg - last_reject_swing < 600 then return end  -- Both triggers fire for one swing: count it once
+	last_reject_swing = tg
+	if not near then
+		stealth_log.count("takedown_swing_no_target")
+		return
+	end
+	stealth_log.count("takedown_reject_" .. reason)
+	if REJECT_TEXT[reason] and not near:best_enemy() then show_msg(text(REJECT_TEXT[reason]), 3) end  -- In a fight the knife is used normally
+	stealth_log.throttled("takedown_reject", 1500, "TAKEDOWN",
+		"Takedown refused (%s): %s (ID %d) at %.2f m, reason=%s%s%s",
+		source or "?", near:character_name() or near:name(), near:id(), math.sqrt(near:position():distance_to_sqr(db.actor:position())),
+		reason, extra or "", crouched and "" or " (actor not crouched)")
 end
 
 local function try_takedown(source)
@@ -213,7 +224,7 @@ local function on_hud_animation_mark(state, mark, obj)
 end
 
 ------------------------------------------------------------------ corpse hiding
--- Crouch next to a body, look at it and hold the hide key (MCM hide_corpse_key, default K)
+-- Crouch next to a body, look at it and hold the hide key (MCM hide_corpse_key, default F6)
 -- for 3 seconds; the progress shows at the bottom of the screen. A hostile stalker that sees
 -- you interrupts it. The body stays in the world: you can loot it, and drag it somewhere dark
 -- with the use key before hiding it. NPCs ignore a hidden body (no danger reaction) until one
@@ -233,12 +244,6 @@ local hide_key_down = false
 hiding = nil                  -- {id, progress, last_t} while the hide key is held on a body
 local blocked_until = 0
 local last_scan = 0
-
-local function show_msg(msg, secs)
-	if actor_menu and actor_menu.set_msg then
-		pcall(actor_menu.set_msg, 1, msg, secs or 1)
-	end
-end
 
 local function hide_key()
 	return tonumber(stealth_mcm.get_config("hide_corpse_key")) or 0

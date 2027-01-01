@@ -175,7 +175,7 @@ local function accuse(npc, corpse)
 	stealth_log.count("blamed_for_body")
 	stealth_log.log(string.format("Blamed for body %d: %s (ID %d) sees the actor, %d member(s) of squad %d turn hostile",
 		corpse:id(), npc:character_name() or npc:name(), npc:id(), n, key), "BLAME")
-	tip(rec.final and "st_stealth_blame_never" or "st_stealth_blame_hostile", 8000, need_ms(rec))
+	tip(rec.final and "st_stealth_blame_never" or "st_stealth_blame_hostile", rec.final and 8000 or 12000, need_ms(rec))
 end
 
 function witness(npc, corpse, killer)
@@ -366,7 +366,7 @@ function look_for_turned()
 		stealth_log.log(string.format("Squad %d turns hostile after the actor's attack: %s", key,
 			rec.final and "no truce" or string.format("truce after %d s", need_ms(rec) / 1000)), "BLAME")
 	end
-	if not w.told then tip(hope and "st_stealth_blame_attack" or "st_stealth_blame_never", 10000, CALM_MS, HURT_MS) end
+	if not w.told then tip(hope and "st_stealth_blame_attack" or "st_stealth_blame_never", hope and 16000 or 10000, CALM_MS, HURT_MS) end
 	w.told = true
 end
 

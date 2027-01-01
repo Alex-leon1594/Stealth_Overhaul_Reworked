@@ -180,7 +180,8 @@ local HIGH_ALERT_REARM = 2000  -- Minimum ms between two high-alert danger stamp
 local function at_danger_active()
 	-- True when AlifeTactics' danger scheme owns xr_danger (it replaces set_script_danger
 	-- at runtime and understands a 5th "strength" argument: faint/solid/watch/rush).
-	return at_danger ~= nil and xr_danger ~= nil and xr_danger.set_script_danger == at_danger.set_script_danger
+	-- Not compared with xr_danger's current function: other mods wrap it (Arena Reforged), and the check then failed.
+	return at_danger ~= nil and at_danger.set_script_danger ~= nil
 end
 
 function is_script_controlled(npc)
@@ -332,7 +333,8 @@ local function compute_radius()
     local breath_mult = 1.0
     if IsWounded(a) then breath_mult = breath_mult * 1.5 end
     if a.power and a.power < 0.3 then breath_mult = breath_mult * 1.3 end
-    if a.bleeding and a.bleeding > 0.05 then breath_mult = breath_mult * (1 + a.bleeding) end
+    local bleed = stealth_util.actor_bleeding()
+    if bleed > 0.05 then breath_mult = breath_mult * (1 + bleed) end
     mult = mult * breath_mult
 
     -- Rain

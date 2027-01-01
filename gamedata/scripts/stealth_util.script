@@ -24,6 +24,31 @@ function rain()
 	return math.max(0, math.min(1, (level.rain_factor() or 0) / full))
 end
 
+function actor_bleeding()
+	-- How much the player bleeds, 0..1. EFT Health System keeps its own list of bleedings and leaves the engine's value at 0
+	local body = rawget(_G, "Body")
+	local queue = body and body.buffs and body.buffs.active and body.buffs.active.queue
+	if not queue then return tonumber(db.actor.bleeding) or 0 end
+	local light = 0
+	for _, buff in pairs(queue) do
+		if buff.ICON == "bleed_heavy" then return 1 end
+		if buff.ICON == "bleed_light" then light = light + 1 end
+	end
+	return math.min(light, 2) * 0.3
+end
+
+function actor_light_on()
+	-- Headlamp, flashlight in the hand, or the light on the weapon (Universal Tactical Light Framework)
+	local actor = db.actor
+	local torch = actor:item_in_slot(10)
+	if torch and torch:torch_enabled() then return true end
+	local flash = actor:item_in_slot(9)
+	if flash and flash:section() == "device_flashlight" and actor:active_detector() then return true end
+	local s = utlf_core and utlf_core.get_state and utlf_core.get_state()
+	local wpn = s and s.light and not s.hud_item_light_suspended and actor:active_item()
+	return wpn and wpn:id() == s.weapon_id or false  -- It keeps its light on record after the weapon is put away
+end
+
 function is_hostile_to_actor(npc)
 	-- True when the NPC's engine relation to the actor is ENEMY (hostile only).
 	-- Neutrals and friends return false: they must not hunt the player for noises.

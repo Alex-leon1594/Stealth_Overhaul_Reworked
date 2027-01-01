@@ -83,6 +83,12 @@
 	<string id="ui_mcm_stealth_icon_desc">
 		<text>Muestra el panel de sigilo: línea de estado (oculto / sospecha / buscando / descubierto), medidor de visibilidad (cuánta luz te da; ámbar con la linterna encendida) y medidor de ruido.</text>
 	</string>
+	<string id="ui_mcm_stealth_hud_detection">
+		<text>Mostrar detección en vez de luz</text>
+	</string>
+	<string id="ui_mcm_stealth_hud_detection_desc">
+		<text>La barra superior del panel de sigilo muestra cuánto te ha detectado el enemigo que mejor te nota, en vez de la luz que te da. Toma el color del estado. Necesita «Panel de sigilo».</text>
+	</string>
 
 	<string id="ui_mcm_stealth_icon_x">
 		<text>Posición X del panel</text>
@@ -274,10 +280,16 @@
 		<text>Tecla para ocultar cuerpos</text>
 	</string>
 	<string id="ui_mcm_stealth_hide_corpse_key_desc">
-		<text>Tecla que hay que mantener (agachado, mirando un cuerpo) para ocultarlo. Por defecto K. Ponla a 0 en el MCM para desactivarla.</text>
+		<text>Tecla que hay que mantener (agachado, mirando un cuerpo) para ocultarlo. Por defecto F6. Ponla a 0 en el MCM para desactivarla.</text>
 	</string>
 	<string id="st_stealth_takedown">
 		<text>Eliminación silenciosa</text>
+	</string>
+	<string id="st_stealth_takedown_front">
+		<text>Sin eliminación: ataca por la espalda y sin que te vean</text>
+	</string>
+	<string id="st_stealth_takedown_alert">
+		<text>Sin eliminación: el objetivo está alerta, espera a que se calme</text>
 	</string>
 	<string id="st_stealth_corpse_hiding">
 		<text>Ocultando el cuerpo</text>
@@ -388,6 +400,18 @@
 	</string>
 	<string id="ui_mcm_stealth_hud_indicators_desc">
 		<text>Arcos alrededor de la mira que apuntan a cada NPC hostil que te está notando. El arco se llena a medida que sube su detección: blanco = te nota, ámbar = te busca o te persigue sin verte, rojo = te ve.</text>
+	</string>
+	<string id="ui_mcm_stealth_hud_exact">
+		<text>Dirección exacta de las amenazas</text>
+	</string>
+	<string id="ui_mcm_stealth_hud_exact_desc">
+		<text>Activado: un arco por enemigo, con un triángulo que marca dónde está exactamente. Desactivado: un solo arco ancho por dirección y sin triángulo, así que solo sabes más o menos dónde está la amenaza. Toma el color del enemigo más peligroso de esa dirección y se llena con la detección más alta.</text>
+	</string>
+	<string id="ui_mcm_stealth_hud_combat_hide">
+		<text>Ocultar indicadores en combate</text>
+	</string>
+	<string id="ui_mcm_stealth_hud_combat_hide_desc">
+		<text>Los arcos se desvanecen a los 3 segundos de estar DESCUBIERTO, si algún enemigo te sigue viendo. Vuelven en cuanto cambia el estado. Mientras están ocultos no ves si te nota otro enemigo.</text>
 	</string>
 	<string id="ui_mcm_stealth_mutant_sound_dist">
 		<text>Sonidos de mutantes alertan hasta (m)</text>

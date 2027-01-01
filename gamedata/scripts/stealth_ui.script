@@ -4,6 +4,8 @@
 -- Runs every 100 ms (actor_on_update) and publishes what the HUD (stealth_hud.script) draws:
 --   threats[id]      = {meter 0..1, seen, alert, dist}  for every relevant hostile stalker or monster
 --   status           = 0 hidden, 1 suspicious, 2 searching, 3 compromised (with hysteresis)
+--   status_since     = time (ms) at which that status began
+--   detection        = the strongest meter of them all, 0..1
 --   nearest_hostile  = distance (m) to the closest hostile stalker or monster, or nil
 -- It also empties the per-NPC detection meter when the engine stops evaluating
 -- an NPC, and raises the monster alarm when a hostile monster spots the actor.
@@ -14,6 +16,8 @@ STATUS_HIDDEN, STATUS_SUSPICIOUS, STATUS_SEARCHING, STATUS_COMPROMISED = 0, 1, 2
 
 threats = {}           -- id -> threat entry (read by stealth_hud)
 status = STATUS_HIDDEN -- Global stealth status (read by stealth_hud)
+status_since = 0       -- When it last changed (read by stealth_hud)
+detection = 0          -- Strongest meter shown (read by stealth_hud)
 nearest_hostile = nil  -- Distance in metres to the closest hostile (nil = none within range)
 
 local THREAT_RANGE_SQR = 150 * 150  -- Hostiles further than this are ignored by the HUD
@@ -129,7 +133,7 @@ function stealth_ui_update()
 
 	local actor = db.actor
 	if not (actor and alive(actor)) then
-		threats, status, nearest_hostile = {}, STATUS_HIDDEN, nil
+		threats, status, nearest_hostile, detection = {}, STATUS_HIDDEN, nil, 0
 		return
 	end
 
@@ -199,11 +203,13 @@ function stealth_ui_update()
 	end
 
 	threats = new_threats
+	detection = max_meter
 	nearest_hostile = nearest_d2 and math.sqrt(nearest_d2) or nil
 
 	-- Global status with hysteresis so the label does not flicker
 	if any_seen then compromised_until = tg + HOLD_COMPROMISED end
 	if any_alert then searching_until = tg + HOLD_SEARCHING end
+	local before = status
 	if tg < compromised_until then
 		status = STATUS_COMPROMISED
 	elseif tg < searching_until then
@@ -213,6 +219,7 @@ function stealth_ui_update()
 	else
 		status = STATUS_HIDDEN
 	end
+	if status ~= before then status_since = tg end
 
 	if status ~= last_logged_status then
 		last_logged_status = status
